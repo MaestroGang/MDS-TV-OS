@@ -38,7 +38,7 @@
         </activity>
         <provider
             android:name=".UpdateInstallProvider"
-            android:authorities="\u0024{applicationId}.updateprovider"
+            android:authorities="\${applicationId}.updateprovider"
             android:exported="false"
             android:grantUriPermissions="true" />
     </application>
