@@ -71,7 +71,7 @@ jobs:
           retention-days: 30
 
       - name: Prepare persistent release signing key
-        if: startsWith(github.ref, 'refs/tags/')
+        if: startsWith(github.ref, 'refs/tags/') || (github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, '[MDS-RELEASE v3.2.0]'))
         env:
           MDS_RELEASE_KEYSTORE_BASE64: ${{ secrets.MDS_RELEASE_KEYSTORE_BASE64 }}
           MDS_RELEASE_STORE_PASSWORD: ${{ secrets.MDS_RELEASE_STORE_PASSWORD }}
@@ -90,15 +90,19 @@ jobs:
           echo "MDS_RELEASE_KEY_PASSWORD=$MDS_RELEASE_KEY_PASSWORD" >> "$GITHUB_ENV"
 
       - name: Assemble signed release APK
-        if: startsWith(github.ref, 'refs/tags/')
+        if: startsWith(github.ref, 'refs/tags/') || (github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, '[MDS-RELEASE v3.2.0]'))
         run: gradle assembleRelease
 
       - name: Prepare release package and checksum
-        if: startsWith(github.ref, 'refs/tags/')
+        if: startsWith(github.ref, 'refs/tags/') || (github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, '[MDS-RELEASE v3.2.0]'))
         id: package
         run: |
           set -euo pipefail
-          VERSION="${GITHUB_REF_NAME#v}"
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            VERSION="${GITHUB_REF_NAME#v}"
+          else
+            VERSION="3.2.0"
+          fi
           APK="MDS-TV-OS-${VERSION}.apk"
           cp app/build/outputs/apk/release/app-release.apk "$APK"
           test -s "$APK"
@@ -108,9 +112,11 @@ jobs:
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
       - name: Publish OTA release on GitHub
-        if: startsWith(github.ref, 'refs/tags/')
+        if: startsWith(github.ref, 'refs/tags/') || (github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, '[MDS-RELEASE v3.2.0]'))
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'v3.2.0' }}
+          target_commitish: main
           name: MDS TV OS ${{ steps.package.outputs.version }}
           generate_release_notes: true
           files: |
