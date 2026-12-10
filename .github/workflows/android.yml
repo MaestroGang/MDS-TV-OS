@@ -1,0 +1,105 @@
+name: MDS TV OS - Build e release OTA
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+    tags: [ 'v*' ]
+
+permissions:
+  contents: write
+
+env:
+  GRADLE_OPTS: -Dorg.gradle.daemon=false -Dorg.gradle.jvmargs=-Xmx2g
+
+jobs:
+  build:
+    name: Validazione e APK
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Accept Android SDK licenses
+        run: yes | sdkmanager --licenses >/dev/null || true
+
+      - name: Install Android SDK packages
+        run: sdkmanager "platforms;android-34" "build-tools;34.0.0"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.2'
+
+      - name: Validate source and project metadata
+        run: python3 tools/validate_project.py
+
+      - name: Assemble debug APK
+        run: gradle assembleDebug
+
+      - name: Upload installable debug APK
+        if: startsWith(github.ref, 'refs/heads/')
+        uses: actions/upload-artifact@v4
+        with:
+          name: MDS-TV-OS-${{ github.ref_name }}-debug
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Prepare persistent release signing key
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          MDS_RELEASE_KEYSTORE_BASE64: ${{ secrets.MDS_RELEASE_KEYSTORE_BASE64 }}
+          MDS_RELEASE_STORE_PASSWORD: ${{ secrets.MDS_RELEASE_STORE_PASSWORD }}
+          MDS_RELEASE_KEY_ALIAS: ${{ secrets.MDS_RELEASE_KEY_ALIAS }}
+          MDS_RELEASE_KEY_PASSWORD: ${{ secrets.MDS_RELEASE_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          test -n "$MDS_RELEASE_KEYSTORE_BASE64" || (echo "Missing secret MDS_RELEASE_KEYSTORE_BASE64" && exit 1)
+          test -n "$MDS_RELEASE_STORE_PASSWORD" || (echo "Missing secret MDS_RELEASE_STORE_PASSWORD" && exit 1)
+          test -n "$MDS_RELEASE_KEY_ALIAS" || (echo "Missing secret MDS_RELEASE_KEY_ALIAS" && exit 1)
+          test -n "$MDS_RELEASE_KEY_PASSWORD" || (echo "Missing secret MDS_RELEASE_KEY_PASSWORD" && exit 1)
+          echo "$MDS_RELEASE_KEYSTORE_BASE64" | base64 --decode > "$GITHUB_WORKSPACE/mds-tv-release.jks"
+          echo "MDS_RELEASE_STORE_FILE=$GITHUB_WORKSPACE/mds-tv-release.jks" >> "$GITHUB_ENV"
+          echo "MDS_RELEASE_STORE_PASSWORD=$MDS_RELEASE_STORE_PASSWORD" >> "$GITHUB_ENV"
+          echo "MDS_RELEASE_KEY_ALIAS=$MDS_RELEASE_KEY_ALIAS" >> "$GITHUB_ENV"
+          echo "MDS_RELEASE_KEY_PASSWORD=$MDS_RELEASE_KEY_PASSWORD" >> "$GITHUB_ENV"
+
+      - name: Assemble signed release APK
+        if: startsWith(github.ref, 'refs/tags/')
+        run: gradle assembleRelease
+
+      - name: Prepare release package and checksum
+        if: startsWith(github.ref, 'refs/tags/')
+        id: package
+        run: |
+          set -euo pipefail
+          VERSION="${GITHUB_REF_NAME#v}"
+          APK="MDS-TV-OS-${VERSION}.apk"
+          cp app/build/outputs/apk/release/app-release.apk "$APK"
+          test -s "$APK"
+          sha256sum "$APK" > "${APK}.sha256"
+          echo "apk=$APK" >> "$GITHUB_OUTPUT"
+          echo "checksum=${APK}.sha256" >> "$GITHUB_OUTPUT"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Publish OTA release on GitHub
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          name: MDS TV OS ${{ steps.package.outputs.version }}
+          generate_release_notes: true
+          files: |
+            ${{ steps.package.outputs.apk }}
+            ${{ steps.package.outputs.checksum }}
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
