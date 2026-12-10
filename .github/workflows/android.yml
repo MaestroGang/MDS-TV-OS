@@ -45,7 +45,7 @@ jobs:
       - name: Accept Android SDK licenses
         run: |
           set +o pipefail
-          "$MDS_SDKMANAGER" --licenses </dev/null >/dev/null || true
+          yes | "$MDS_SDKMANAGER" --licenses >/dev/null || true
 
       - name: Install Android SDK packages
         run: |
