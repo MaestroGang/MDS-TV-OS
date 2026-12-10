@@ -1,4 +1,4 @@
-# MDS TV OS 3.2.0
+# MDS TV OS 3.2.1
 
 Launcher Android in landscape, progettato per la Zenyth / piattaforma MStar indicata nei test (Android 4.4.4, API 19). **Non è una ROM e non sostituisce Android, il firmware o i servizi proprietari MStar.** Non disinstalla, disabilita o modifica il launcher OEM `com.assem.launcher`.
 
@@ -28,11 +28,12 @@ Launcher Android in landscape, progettato per la Zenyth / piattaforma MStar indi
 - Non concede accesso ai file locali alle pagine web e non ignora gli errori TLS.
 - **Limite:** il WebView di Android 4.4.4 è vecchio. Alcuni siti moderni, login, streaming protetti e servizi che richiedono Chromium recente possono non funzionare.
 
-### Schermo wireless / iPhone
-- Il comando prova `CAST_SETTINGS`, `WIFI_DISPLAY_SETTINGS`, impostazioni wireless e infine impostazioni Android generali.
-- Il pannello nativo, quando presente, è quello del firmware TV: l'app non può sostituire i driver Wi-Fi Direct, il ricevitore Miracast o i servizi del produttore.
-- **iPhone usa AirPlay, non Miracast:** per ricevere l'iPhone serve un ricevitore AirPlay nel firmware oppure un'app dedicata.
-- Il pulsante “AirPlay iPhone” apre AirScreen se rileva `com.ionitech.airscreen`; se manca, offre la pagina Google Play. Serve una build ARMv7/API 19 compatibile e la compatibilità sulla Zenyth va verificata. AirScreen non è incluso nell'APK MDS.
+### MDS Mirror Center
+- Nuova sezione dedicata al mirroring, accessibile dalla barra principale e dalla Home.
+- Scansione delle app installate e avviabili che si presentano come ricevitori AirPlay/iMirror/AirScreen e Miracast/MCAST/Screen Mirroring.
+- Avvio diretto del ricevitore trovato, con priorità alle app di sistema; se non viene trovato un ricevitore Miracast, apre le impostazioni wireless del firmware.
+- **iPhone usa AirPlay, non Miracast:** il mirroring nativo dell'iPhone funziona soltanto se sulla TV è presente un ricevitore AirPlay compatibile e avviabile. Un ricevitore MCAST/Miracast da solo non basta.
+- MDS non implementa un nuovo protocollo AirPlay: integra e avvia i ricevitori già presenti. L'effettiva compatibilità dipende dal firmware e va verificata sulla Zenyth.
 
 ### Impostazioni e diagnostica
 - Collegamenti a Wi-Fi, reti, display, audio, data/ora, gestione applicazioni e info dispositivo.
