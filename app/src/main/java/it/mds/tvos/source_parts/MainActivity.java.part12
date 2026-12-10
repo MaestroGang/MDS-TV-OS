@@ -1,0 +1,99 @@
+        sectionTitle("STATO DEL DISPOSITIVO", "DIAGNOSTICA LOCALE");
+        diagnosticsCard();
+    }
+
+    private void infoCard(String title, String detail) {
+        LinearLayout card = vertical();
+        card.setPadding(dp(15), dp(12), dp(15), dp(12));
+        card.setBackground(gradient(PANEL_ALT, PANEL, 0));
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
+        params.bottomMargin = dp(9);
+        body.addView(card, params);
+        card.addView(text(title, 12, WHITE, true));
+        TextView description = text(detail, 10, MUTED, false);
+        description.setGravity(Gravity.TOP | Gravity.LEFT);
+        description.setPadding(0, dp(5), 0, 0);
+        card.addView(description);
+    }
+
+    private void addSettingsGroup(String title, SettingAction[] options) {
+        List<SettingAction> available = new ArrayList<SettingAction>();
+        for (SettingAction option : options) {
+            if (canResolve(option.intent)) available.add(option);
+        }
+        if (available.isEmpty()) return;
+        sectionTitle(title, available.size() + " VOCI");
+        int i = 0;
+        while (i < available.size()) {
+            LinearLayout row = horizontal();
+            body.addView(row, new LinearLayout.LayoutParams(-1, dp(82)));
+            for (int j = 0; j < columns && i < available.size(); j++, i++) {
+                final SettingAction option = available.get(i);
+                actionCard(row, option.glyph, option.title, option.detail, option.accent, 74,
+                        new Runnable() { @Override public void run() { openIfAvailable(option.intent); } });
+            }
+            while (row.getChildCount() < columns) {
+                View spacer = new View(this);
+                row.addView(spacer, new LinearLayout.LayoutParams(0, 1, 1f));
+            }
+        }
+    }
+
+    private SettingAction setting(String glyph, String title, String detail, String action, int accent) {
+        return new SettingAction(glyph, title, detail, new Intent(action), accent);
+    }
+
+    private void addOptionalSettingCard(LinearLayout row, String glyph, String title, String detail,
+                                        String action, int accent) {
+        Intent intent = new Intent(action);
+        if (!canResolve(intent)) return;
+        actionCard(row, glyph, title, detail, accent, 76,
+                new Runnable() { @Override public void run() { openIfAvailable(intent); } });
+    }
+
+    private void addMediaPicker(LinearLayout row, String glyph, String title, String detail,
+                                String mimeType, int accent) {
+        Intent intent = new Intent(Intent.ACTION_GET_CONTENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType(mimeType);
+        if (!canResolve(intent)) return;
+        actionCard(row, glyph, title, detail, accent, 78,
+                new Runnable() { @Override public void run() { openIfAvailable(intent); } });
+    }
+
+    private void diagnosticsCard() {
+        LinearLayout card = vertical();
+        card.setPadding(dp(17), dp(13), dp(17), dp(13));
+        card.setBackground(gradient(PANEL_ALT, PANEL, 0));
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
+        params.bottomMargin = dp(8);
+        body.addView(card, params);
+        addDiagnosticLine(card, "MODELLO", Build.MANUFACTURER + "  •  " + Build.MODEL);
+        addDiagnosticLine(card, "ANDROID", Build.VERSION.RELEASE + "  •  API " + Build.VERSION.SDK_INT);
+        addDiagnosticLine(card, "CPU", Build.CPU_ABI);
+        addDiagnosticLine(card, "MEMORIA", memoryInfo());
+        addDiagnosticLine(card, "ARCHIVIAZIONE", freeStorage());
+        addDiagnosticLine(card, "RETE", networkDetails());
+        addDiagnosticLine(card, "APP", String.valueOf(apps.size()) + " applicazioni avviabili");
+        addDiagnosticLine(card, "LAUNCHER ORIGINALE", "Conservato: " + VENDOR_LAUNCHER);
+    }
+
+    private void addDiagnosticLine(LinearLayout parent, String key, String value) {
+        LinearLayout row = horizontal();
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, dp(27));
+        parent.addView(row, params);
+        TextView k = text(key, 9, BLUE_LIGHT, true);
+        row.addView(k, new LinearLayout.LayoutParams(dp(135), -1));
+        TextView v = text(value, 10, WHITE, false);
+        v.setSingleLine(true);
+        v.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        row.addView(v, new LinearLayout.LayoutParams(0, -1, 1f));
+    }
+
+    private void emptyState(String title, String detail) {
+        LinearLayout card = vertical();
+        card.setPadding(dp(18), dp(14), dp(18), dp(14));
+        card.setBackground(gradient(PANEL_ALT, PANEL, 0));
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
+        params.topMargin = dp(8);
+        body.addView(card, params);
