@@ -1,0 +1,99 @@
+    private static final int TEAL = Color.rgb(0, 207, 183);
+    private static final int GREEN = Color.rgb(90, 211, 151);
+    private static final int AMBER = Color.rgb(255, 184, 77);
+
+    private final String[] pageNames = {"HOME", "APP", "MEDIA", "WEB", "SISTEMA", "UPDATE"};
+    private final String[] pageIcons = {"⌂", "▦", "▶", "◉", "⚙", "↓"};
+    private final List<ResolveInfo> apps = new ArrayList<ResolveInfo>();
+    private final List<ResolveInfo> mediaApps = new ArrayList<ResolveInfo>();
+    private final Handler statusHandler = new Handler();
+    private final Runnable statusUpdater = new Runnable() {
+        @Override public void run() {
+            refreshHeaderStatus();
+            statusHandler.postDelayed(this, 15000L);
+        }
+    };
+
+    private LinearLayout root;
+    private LinearLayout body;
+    private TextView statusText;
+    private IconView networkStatusIcon;
+    private TextView updateStatusText;
+    private TextView updateVersionText;
+    private EditText browserAddress;
+    private WebView browserView;
+    private String latestApkUrl;
+    private String latestReleaseVersion;
+    private String latestReleaseNotes = "";
+    private String latestDigest = "";
+    private String latestUpdateMessage = "Premi VERIFICA per cercare una nuova versione.";
+    private DownloadManager downloadManager;
+    private boolean updateCheckRunning;
+    private boolean updateDownloadRunning;
+    private int page = PAGE_HOME;
+    private int columns = 5;
+
+    @Override
+    public void onCreate(Bundle state) {
+        super.onCreate(state);
+        Log.i(TAG, "MDS TV OS 3.2.0 start; SDK=" + Build.VERSION.SDK_INT + ", model=" + Build.MODEL);
+        getWindow().getDecorView().setBackgroundColor(BG);
+        int widthDp = (int) (getResources().getDisplayMetrics().widthPixels /
+                getResources().getDisplayMetrics().density);
+        columns = widthDp >= 1200 ? 5 : (widthDp >= 900 ? 4 : (widthDp >= 620 ? 3 : 2));
+        try {
+            loadApps();
+            showPage(PAGE_HOME);
+            maybeCheckForUpdates();
+        } catch (Throwable error) {
+            Log.e(TAG, "Launcher startup failed", error);
+            showFallback(error);
+        }
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        try {
+            getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_VISIBLE);
+        } catch (Exception error) {
+            Log.w(TAG, "Unable to reset system UI flags", error);
+        }
+        statusHandler.removeCallbacks(statusUpdater);
+        statusHandler.post(statusUpdater);
+    }
+
+    @Override
+    protected void onPause() {
+        statusHandler.removeCallbacks(statusUpdater);
+        super.onPause();
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (browserView != null) {
+            try { browserView.stopLoading(); browserView.destroy(); } catch (Exception ignored) { }
+            browserView = null;
+        }
+        super.onDestroy();
+    }
+
+    private int dp(float value) {
+        return (int) (value * getResources().getDisplayMetrics().density + 0.5f);
+    }
+
+    private GradientDrawable gradient(int start, int end, int stroke) {
+        GradientDrawable shape = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                new int[]{start, end});
+        shape.setCornerRadius(dp(18));
+        if (stroke != 0) shape.setStroke(dp(1), stroke);
+        return shape;
+    }
+
+    private GradientDrawable solid(int color, int stroke) {
+        GradientDrawable shape = new GradientDrawable();
+        shape.setColor(color);
+        shape.setCornerRadius(dp(15));
+        if (stroke != 0) shape.setStroke(dp(2), stroke);
+        return shape;
+    }
