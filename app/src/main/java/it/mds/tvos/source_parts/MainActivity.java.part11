@@ -1,0 +1,100 @@
+        final String receiverPackage = "com.ionitech.airscreen";
+        try {
+            Intent launch = getPackageManager().getLaunchIntentForPackage(receiverPackage);
+            if (launch != null) {
+                launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                startActivity(launch);
+                return;
+            }
+        } catch (Exception error) {
+            Log.w(TAG, "AirPlay receiver launch failed", error);
+        }
+        new android.app.AlertDialog.Builder(this)
+                .setTitle("Ricevitore AirPlay non installato")
+                .setMessage("Per ricevere lo schermo dell'iPhone serve un'app ricevitore AirPlay. Il pannello Miracast integrato della TV non è sufficiente. Puoi provare AirScreen: su Android 4.4 serve una versione ARMv7 compatibile; Google Play potrebbe non proporre una versione adatta a questo televisore.")
+                .setPositiveButton("Apri Google Play", new android.content.DialogInterface.OnClickListener() {
+                    @Override public void onClick(android.content.DialogInterface dialog, int which) {
+                        Uri marketUri = Uri.parse("market://details?id=" + receiverPackage);
+                        try { startActivity(new Intent(Intent.ACTION_VIEW, marketUri)); }
+                        catch (Exception marketError) {
+                            try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=" + receiverPackage))); }
+                            catch (Exception webError) { Log.w(TAG, "Google Play page unavailable", webError); }
+                        }
+                    }
+                })
+                .setNegativeButton("Chiudi", null)
+                .show();
+    }
+
+    private void openWirelessSettings() {
+        String[] actions = {"android.settings.CAST_SETTINGS", "android.settings.WIFI_DISPLAY_SETTINGS",
+                Settings.ACTION_WIRELESS_SETTINGS, Settings.ACTION_SETTINGS};
+        for (String action : actions) {
+            try {
+                Intent intent = new Intent(action);
+                intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP);
+                startActivity(intent);
+                return;
+            } catch (Exception error) {
+                Log.d(TAG, "Wireless settings action unavailable: " + action, error);
+            }
+        }
+    }
+
+    private void buildApplications() {
+        sectionTitle("TUTTE LE APPLICAZIONI", apps.size() + " APP INSTALLATE E AVVIABILI");
+        LinearLayout tools = horizontal();
+        body.addView(tools, new LinearLayout.LayoutParams(-1, dp(80)));
+        actionCard(tools, "↻", "Aggiorna elenco", "Rileva di nuovo le app", BLUE, 72,
+                new Runnable() { @Override public void run() { loadApps(); showPage(PAGE_APPS); } });
+        actionCard(tools, "⚙", "Gestione applicazioni", "Gestisci app installate", PURPLE, 72,
+                new Runnable() { @Override public void run() { openIfAvailable(new Intent(Settings.ACTION_MANAGE_APPLICATIONS_SETTINGS)); } });
+        actionCard(tools, "⌂", "Torna alla Home", "Schermata principale MDS", TEAL, 72,
+                new Runnable() { @Override public void run() { showPage(PAGE_HOME); } });
+        renderAppGrid(body, apps.size(), false);
+        if (apps.isEmpty()) emptyState("Nessuna applicazione avviabile trovata",
+                "Installa un'app compatibile o aggiorna l'elenco delle applicazioni.");
+    }
+
+    private void buildMedia() {
+        sectionTitle("MEDIA CENTER", "CONTENUTI E LETTORI DISPONIBILI");
+        LinearLayout row = horizontal();
+        body.addView(row, new LinearLayout.LayoutParams(-1, dp(86)));
+        addMediaPicker(row, "▶", "Video", "Apri un video", "video/*", BLUE);
+        addMediaPicker(row, "♫", "Musica", "Apri un brano", "audio/*", PURPLE);
+        addMediaPicker(row, "▧", "Immagini", "Apri una foto", "image/*", TEAL);
+        addMediaPicker(row, "▣", "File / USB", "Sfoglia i file", "*/*", AMBER);
+
+        sectionTitle("APP MULTIMEDIALI", mediaApps.size() + " LETTORI RILEVATI");
+        renderAppGridFromList(body, mediaApps, false);
+        if (mediaApps.isEmpty()) emptyState("Nessun lettore multimediale rilevato",
+                "Le app compatibili verranno mostrate qui quando saranno installate sulla TV.");
+    }
+
+    private void buildSettings() {
+        sectionTitle("IMPOSTAZIONI TV", "PANNELLI DI SISTEMA E FUNZIONI DISPONIBILI");
+        LinearLayout wireless = horizontal();
+        body.addView(wireless, new LinearLayout.LayoutParams(-1, dp(88)));
+        actionCard(wireless, "⌁", "Schermo wireless", "Ricevitore Miracast integrato", BLUE, 80,
+                new Runnable() { @Override public void run() { openWirelessSettings(); } });
+        actionCard(wireless, "◎", "AirPlay iPhone", "Ricevitore per dispositivi Apple", TEAL, 80,
+                new Runnable() { @Override public void run() { openAirPlayReceiver(); } });
+        actionCard(wireless, "◉", "Browser", "Apri il browser integrato MDS", PURPLE, 80,
+                new Runnable() { @Override public void run() { showPage(PAGE_BROWSER); } });
+        actionCard(wireless, "↓", "Aggiornamenti", "Versioni e aggiornamenti via Internet", BLUE_LIGHT, 80,
+                new Runnable() { @Override public void run() { showPage(PAGE_UPDATES); checkForUpdates(false); } });
+
+        sectionTitle("RETE E CONNESSIONI", "IMPOSTAZIONI ANDROID DISPONIBILI");
+        addSettingsGroup("PANNELLI DI SISTEMA", new SettingAction[]{
+                setting("⌁", "Wi-Fi", "Reti wireless", Settings.ACTION_WIFI_SETTINGS, BLUE),
+                setting("⇄", "Reti e connessioni", "Altre opzioni di rete", Settings.ACTION_WIRELESS_SETTINGS, TEAL),
+                setting("▣", "Display", "Schermo e visualizzazione", Settings.ACTION_DISPLAY_SETTINGS, PURPLE),
+                setting("♫", "Audio", "Volume e impostazioni audio", Settings.ACTION_SOUND_SETTINGS, BLUE),
+                setting("◷", "Data e ora", "Orologio e fuso orario", Settings.ACTION_DATE_SETTINGS, TEAL),
+                setting("▦", "Applicazioni", "Gestione app e spazio", Settings.ACTION_MANAGE_APPLICATIONS_SETTINGS, PURPLE),
+                setting("ⓘ", "Info dispositivo", "Modello e versione Android", Settings.ACTION_DEVICE_INFO_SETTINGS, BLUE),
+                setting("⚙", "Impostazioni Android", "Pannello completo del sistema", Settings.ACTION_SETTINGS, TEAL)
+        });
+
+        sectionTitle("IPHONE E AIRPLAY", "COMPATIBILITÀ WIRELESS");
+        infoCard("Collegamento iPhone", "iPhone usa AirPlay, non Miracast. Apri AirPlay iPhone nel Centro TV. Se il ricevitore AirScreen è installato, MDS lo apre direttamente. In caso contrario puoi cercare l'app compatibile su Google Play. Il pannello Schermo wireless separato usa Miracast e non viene rilevato nativamente da iPhone.");
