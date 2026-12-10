@@ -73,7 +73,7 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 /**
- * MDS TV OS 3.2 - remote-first Android launcher.
+ * MDS TV OS 3.2.1 - remote-first Android launcher.
  * API 19 compatible; no third-party runtime dependencies.
  */
 public class MainActivity extends Activity {
@@ -85,6 +85,7 @@ public class MainActivity extends Activity {
     private static final int PAGE_BROWSER = 3;
     private static final int PAGE_SETTINGS = 4;
     private static final int PAGE_UPDATES = 5;
+    private static final int PAGE_MIRROR = 6;
     private static final String UPDATE_API = "https://api.github.com/repos/" +
             BuildConfig.GITHUB_OWNER + "/" + BuildConfig.GITHUB_REPOSITORY + "/releases/latest";
     private static final String UPDATE_APK_NAME = "MDS-TV-OS-update.apk";
@@ -101,8 +102,8 @@ public class MainActivity extends Activity {
     private static final int TEAL = Color.rgb(0, 207, 183);
     private static final int GREEN = Color.rgb(90, 211, 151);
     private static final int AMBER = Color.rgb(255, 184, 77);
-    private final String[] pageNames = {"HOME", "APP", "MEDIA", "WEB", "SISTEMA", "UPDATE"};
-    private final String[] pageIcons = {"⌂", "▦", "▶", "◉", "⚙", "↓"};
+    private final String[] pageNames = {"HOME", "APP", "MEDIA", "WEB", "SISTEMA", "UPDATE", "MIRROR"};
+    private final String[] pageIcons = {"⌂", "▦", "▶", "◉", "⚙", "↓", "⇄"};
     private final List<ResolveInfo> apps = new ArrayList<ResolveInfo>();
     private final List<ResolveInfo> mediaApps = new ArrayList<ResolveInfo>();
     private final Handler statusHandler = new Handler();
@@ -135,7 +136,7 @@ public class MainActivity extends Activity {
     @Override
     public void onCreate(Bundle state) {
         super.onCreate(state);
-        Log.i(TAG, "MDS TV OS 3.2.0 start; SDK=" + Build.VERSION.SDK_INT + ", model=" + Build.MODEL);
+        Log.i(TAG, "MDS TV OS 3.2.1 start; SDK=" + Build.VERSION.SDK_INT + ", model=" + Build.MODEL);
         getWindow().getDecorView().setBackgroundColor(BG);
         int widthDp = (int) (getResources().getDisplayMetrics().widthPixels /
                 getResources().getDisplayMetrics().density);
@@ -221,7 +222,7 @@ public class MainActivity extends Activity {
     }
 
     private void showPage(int selected) {
-        if (selected < PAGE_HOME || selected > PAGE_UPDATES) selected = PAGE_HOME;
+        if (selected < PAGE_HOME || selected > PAGE_MIRROR) selected = PAGE_HOME;
         page = selected;
         try {
             root = vertical();
@@ -248,10 +249,11 @@ public class MainActivity extends Activity {
                 else if (page == PAGE_APPS) buildApplications();
                 else if (page == PAGE_MEDIA) buildMedia();
                 else if (page == PAGE_SETTINGS) buildSettings();
+                else if (page == PAGE_MIRROR) buildMirrorPage();
                 else buildUpdatesPage();
             }
 
-            TextView footer = text("MDS TV OS 3.2     •     FRECCE PER NAVIGARE     •     OK PER APRIRE",
+            TextView footer = text("MDS TV OS 3.2.1     •     FRECCE PER NAVIGARE     •     OK PER APRIRE",
                     9, MUTED, false);
             footer.setGravity(Gravity.CENTER);
             root.addView(footer, new LinearLayout.LayoutParams(-1, dp(22)));
@@ -485,10 +487,10 @@ public class MainActivity extends Activity {
         sectionTitle("CENTRO TV", "CONNESSIONI E SISTEMA");
         LinearLayout tools = horizontal();
         body.addView(tools, new LinearLayout.LayoutParams(-1, dp(87)));
-        actionCard(tools, "⌁", "Schermo wireless", "Miracast / Android", BLUE, 79,
-                new Runnable() { @Override public void run() { openWirelessSettings(); } });
-        actionCard(tools, "◎", "AirPlay iPhone", "Ricevitore Apple", TEAL, 79,
-                new Runnable() { @Override public void run() { openAirPlayReceiver(); } });
+        actionCard(tools, "⌁", "Schermo wireless", "Centro mirroring MDS", BLUE, 79,
+                new Runnable() { @Override public void run() { showPage(PAGE_MIRROR); } });
+        actionCard(tools, "◎", "Mirroring iPhone", "Trova AirPlay integrato", TEAL, 79,
+                new Runnable() { @Override public void run() { showPage(PAGE_MIRROR); } });
         actionCard(tools, "⚙", "Impostazioni", "Controlli del televisore", PURPLE, 79,
                 new Runnable() { @Override public void run() { showPage(PAGE_SETTINGS); } });
         actionCard(tools, "↓", "Aggiornamenti", "Controlla nuova versione", BLUE_LIGHT, 79,
@@ -728,7 +730,7 @@ public class MainActivity extends Activity {
                     connection.setConnectTimeout(10000);
                     connection.setReadTimeout(15000);
                     connection.setRequestProperty("Accept", "application/vnd.github+json");
-                    connection.setRequestProperty("User-Agent", "MDS-TV-OS/3.2");
+                    connection.setRequestProperty("User-Agent", "MDS-TV-OS/3.2.1");
                     int code = connection.getResponseCode();
                     if (code == 404) throw new Exception("Repository o release non ancora pubblicati su GitHub.");
                     if (code < 200 || code >= 300) throw new Exception("GitHub ha risposto HTTP " + code + ".");
@@ -996,29 +998,16 @@ public class MainActivity extends Activity {
     }
 
     private void openAirPlayReceiver() {
-        final String receiverPackage = "com.ionitech.airscreen";
-        try {
-            Intent launch = getPackageManager().getLaunchIntentForPackage(receiverPackage);
-            if (launch != null) {
-                launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                startActivity(launch);
-                return;
-            }
-        } catch (Exception error) {
-            Log.w(TAG, "AirPlay receiver launch failed", error);
+        List<MirrorApp> matches = findMirrorApps(true);
+        if (!matches.isEmpty()) {
+            launchMirrorApp(matches.get(0));
+            return;
         }
         new android.app.AlertDialog.Builder(this)
-                .setTitle("Ricevitore AirPlay non installato")
-                .setMessage("Per ricevere lo schermo dell'iPhone serve un'app ricevitore AirPlay. Il pannello Miracast integrato della TV non è sufficiente. Puoi provare AirScreen: su Android 4.4 serve una versione ARMv7 compatibile; Google Play potrebbe non proporre una versione adatta a questo televisore.")
-                .setPositiveButton("Apri Google Play", new android.content.DialogInterface.OnClickListener() {
-                    @Override public void onClick(android.content.DialogInterface dialog, int which) {
-                        Uri marketUri = Uri.parse("market://details?id=" + receiverPackage);
-                        try { startActivity(new Intent(Intent.ACTION_VIEW, marketUri)); }
-                        catch (Exception marketError) {
-                            try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=" + receiverPackage))); }
-                            catch (Exception webError) { Log.w(TAG, "Google Play page unavailable", webError); }
-                        }
-                    }
+                .setTitle("Ricevitore AirPlay non trovato")
+                .setMessage("MDS non ha rilevato un ricevitore AirPlay avviabile sulla TV. Il ricevitore MCAST / Miracast integrato non è compatibile con la duplicazione nativa dell'iPhone. Se la TV dispone di un'app iMirror o AirPlay con un altro nome, aprila dalla Home originale e segnalami il nome: la aggiungerò al rilevamento.")
+                .setPositiveButton("Pannello wireless", new android.content.DialogInterface.OnClickListener() {
+                    @Override public void onClick(android.content.DialogInterface dialog, int which) { openWirelessSettings(); }
                 })
                 .setNegativeButton("Chiudi", null)
                 .show();
@@ -1073,10 +1062,10 @@ public class MainActivity extends Activity {
         sectionTitle("IMPOSTAZIONI TV", "PANNELLI DI SISTEMA E FUNZIONI DISPONIBILI");
         LinearLayout wireless = horizontal();
         body.addView(wireless, new LinearLayout.LayoutParams(-1, dp(88)));
-        actionCard(wireless, "⌁", "Schermo wireless", "Ricevitore Miracast integrato", BLUE, 80,
-                new Runnable() { @Override public void run() { openWirelessSettings(); } });
-        actionCard(wireless, "◎", "AirPlay iPhone", "Ricevitore per dispositivi Apple", TEAL, 80,
-                new Runnable() { @Override public void run() { openAirPlayReceiver(); } });
+        actionCard(wireless, "⌁", "Schermo wireless", "Centro mirroring MDS", BLUE, 80,
+                new Runnable() { @Override public void run() { showPage(PAGE_MIRROR); } });
+        actionCard(wireless, "◎", "Mirroring iPhone", "Trova AirPlay integrato", TEAL, 80,
+                new Runnable() { @Override public void run() { showPage(PAGE_MIRROR); } });
         actionCard(wireless, "◉", "Browser", "Apri il browser integrato MDS", PURPLE, 80,
                 new Runnable() { @Override public void run() { showPage(PAGE_BROWSER); } });
         actionCard(wireless, "↓", "Aggiornamenti", "Versioni e aggiornamenti via Internet", BLUE_LIGHT, 80,
@@ -1098,6 +1087,139 @@ public class MainActivity extends Activity {
         infoCard("Collegamento iPhone", "iPhone usa AirPlay, non Miracast. Apri AirPlay iPhone nel Centro TV. Se il ricevitore AirScreen è installato, MDS lo apre direttamente. In caso contrario puoi cercare l'app compatibile su Google Play. Il pannello Schermo wireless separato usa Miracast e non viene rilevato nativamente da iPhone.");
         sectionTitle("STATO DEL DISPOSITIVO", "DIAGNOSTICA LOCALE");
         diagnosticsCard();
+    }
+
+
+    private void buildMirrorPage() {
+        sectionTitle("MDS MIRROR", "RICEVITORI DISPONIBILI SULLA TV");
+        infoCard("Mirroring senza complicazioni",
+                "MDS cerca le app ricevitore gia presenti nel firmware o installate sulla TV e le apre direttamente. Per iPhone serve AirPlay (ad esempio iMirror); per Android e Windows serve Miracast / Wi-Fi Display.");
+
+        LinearLayout controls = horizontal();
+        body.addView(controls, new LinearLayout.LayoutParams(-1, dp(88)));
+        actionCard(controls, "◎", "iPhone / AirPlay", "Avvia il ricevitore Apple", TEAL, 80,
+                new Runnable() { @Override public void run() { openAirPlayReceiver(); } });
+        actionCard(controls, "▣", "Android / Windows", "Avvia Miracast / MCAST", BLUE, 80,
+                new Runnable() { @Override public void run() { openMiracastReceiver(); } });
+        actionCard(controls, "⚙", "Pannello wireless", "Apri le impostazioni TV", PURPLE, 80,
+                new Runnable() { @Override public void run() { openWirelessSettings(); } });
+
+        List<MirrorApp> airplay = findMirrorApps(true);
+        sectionTitle("RICEVITORI AIRPLAY", airplay.size() + " TROVATI");
+        if (airplay.isEmpty()) {
+            emptyState("Nessuna app AirPlay avviabile rilevata",
+                    "MDS non ha trovato iMirror, AirScreen o un ricevitore AirPlay con un pulsante di avvio. Il ricevitore Miracast della TV, da solo, non compare su iPhone.");
+        } else {
+            addMirrorAppRows(airplay, TEAL);
+        }
+
+        List<MirrorApp> miracast = findMirrorApps(false);
+        sectionTitle("RICEVITORI MIRACAST", miracast.size() + " TROVATI");
+        if (miracast.isEmpty()) {
+            emptyState("Nessuna app Miracast avviabile rilevata",
+                    "Provo comunque ad aprire il pannello wireless del firmware quando premi Android / Windows.");
+        } else {
+            addMirrorAppRows(miracast, BLUE);
+        }
+
+        infoCard("Come collegarsi",
+                "1. Accendi il ricevitore dalla TV. 2. Collega i dispositivi alla stessa rete Wi-Fi quando richiesto. 3. Su iPhone apri Centro di Controllo > Duplica schermo e scegli la TV AirPlay. Su Android o Windows usa Trasmetti / Schermo wireless.");
+        infoCard("Compatibilita",
+                "AirPlay e Miracast sono protocolli diversi. Se il firmware espone soltanto MCAST / Miracast, iPhone non lo vedra: in quel caso serve che la TV abbia anche un ricevitore AirPlay integrato.");
+    }
+
+    private void addMirrorAppRows(List<MirrorApp> matches, int accent) {
+        for (int i = 0; i < matches.size(); i += 2) {
+            LinearLayout row = horizontal();
+            body.addView(row, new LinearLayout.LayoutParams(-1, dp(82)));
+            for (int j = i; j < Math.min(i + 2, matches.size()); j++) {
+                final MirrorApp candidate = matches.get(j);
+                actionCard(row, "◎", candidate.label,
+                        candidate.systemApp ? "App di sistema · " + candidate.packageName : candidate.packageName,
+                        accent, 74,
+                        new Runnable() { @Override public void run() { launchMirrorApp(candidate); } });
+            }
+            if (matches.size() - i == 1) {
+                View spacer = new View(this);
+                row.addView(spacer, new LinearLayout.LayoutParams(0, 1, 1f));
+            }
+        }
+    }
+
+    private List<MirrorApp> findMirrorApps(boolean airPlay) {
+        List<MirrorApp> matches = new ArrayList<MirrorApp>();
+        PackageManager manager = getPackageManager();
+        try {
+            List<ApplicationInfo> installed = manager.getInstalledApplications(0);
+            for (ApplicationInfo app : installed) {
+                if (app == null || app.packageName == null || getPackageName().equals(app.packageName)) continue;
+                String label;
+                try {
+                    CharSequence loaded = app.loadLabel(manager);
+                    label = loaded == null ? app.packageName : loaded.toString();
+                } catch (Exception error) {
+                    label = app.packageName;
+                }
+                String key = (label + " " + app.packageName).toLowerCase(Locale.US);
+                int score = 0;
+                if (airPlay) {
+                    if (key.contains("com.ionitech.airscreen")) score = 400;
+                    else if (key.contains("imirror") || key.contains("airplay") || key.contains("airscreen")
+                            || key.contains("air mirror")) score = 300;
+                } else {
+                    if (key.contains("mcast")) score = 400;
+                    else if (key.contains("miracast") || key.contains("wifi display")
+                            || key.contains("wi-fi display") || key.contains("wireless display")
+                            || key.contains("display sink") || key.contains("screen mirroring")
+                            || key.contains("screen mirror") || key.contains("screen share")) score = 300;
+                }
+                if (score == 0) continue;
+                Intent launch = manager.getLaunchIntentForPackage(app.packageName);
+                if (launch == null) continue;
+                matches.add(new MirrorApp(app.packageName, label,
+                        (app.flags & ApplicationInfo.FLAG_SYSTEM) != 0, score));
+            }
+        } catch (Exception error) {
+            Log.e(TAG, "Mirror receiver discovery failed", error);
+        }
+        Collections.sort(matches, new Comparator<MirrorApp>() {
+            @Override public int compare(MirrorApp first, MirrorApp second) {
+                if (first.score != second.score) return second.score - first.score;
+                if (first.systemApp != second.systemApp) return first.systemApp ? -1 : 1;
+                return first.label.compareToIgnoreCase(second.label);
+            }
+        });
+        return matches;
+    }
+
+    private void launchMirrorApp(MirrorApp candidate) {
+        if (candidate == null) return;
+        try {
+            Intent launch = getPackageManager().getLaunchIntentForPackage(candidate.packageName);
+            if (launch == null) throw new Exception("Nessuna schermata di avvio disponibile.");
+            launch.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP);
+            startActivity(launch);
+            Log.i(TAG, "Native mirror receiver launched: " + candidate.packageName);
+        } catch (Exception error) {
+            Log.e(TAG, "Unable to launch mirror receiver: " + candidate.packageName, error);
+            new android.app.AlertDialog.Builder(this)
+                    .setTitle("Impossibile avviare il ricevitore")
+                    .setMessage("La TV rileva " + candidate.label + ", ma Android non consente di aprirlo. Prova il pannello wireless del televisore.")
+                    .setPositiveButton("Pannello TV", new android.content.DialogInterface.OnClickListener() {
+                        @Override public void onClick(android.content.DialogInterface dialog, int which) { openWirelessSettings(); }
+                    })
+                    .setNegativeButton("Chiudi", null)
+                    .show();
+        }
+    }
+
+    private void openMiracastReceiver() {
+        List<MirrorApp> matches = findMirrorApps(false);
+        if (!matches.isEmpty()) {
+            launchMirrorApp(matches.get(0));
+            return;
+        }
+        openWirelessSettings();
     }
 
     private void infoCard(String title, String detail) {
@@ -1445,7 +1567,7 @@ public class MainActivity extends Activity {
             return true;
         }
         if (keyCode == KeyEvent.KEYCODE_MENU || keyCode == KeyEvent.KEYCODE_INFO) {
-            final String[] options = {"Home", "Applicazioni", "Media", "Browser", "Impostazioni", "Aggiornamenti"};
+            final String[] options = {"Home", "Applicazioni", "Media", "Browser", "Impostazioni", "Aggiornamenti", "Mirroring"};
             new android.app.AlertDialog.Builder(this)
                     .setTitle("MDS TV OS")
                     .setItems(options, new android.content.DialogInterface.OnClickListener() {
@@ -1562,6 +1684,19 @@ public class MainActivity extends Activity {
             } else {
                 canvas.drawCircle(cx,cy,r,paint);
             }
+        }
+    }
+
+    private static class MirrorApp {
+        final String packageName;
+        final String label;
+        final boolean systemApp;
+        final int score;
+        MirrorApp(String packageName, String label, boolean systemApp, int score) {
+            this.packageName = packageName;
+            this.label = label;
+            this.systemApp = systemApp;
+            this.score = score;
         }
     }
 
