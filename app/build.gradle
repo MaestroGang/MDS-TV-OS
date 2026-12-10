@@ -1,0 +1,63 @@
+plugins {
+    id 'com.android.application'
+}
+
+def githubOwner = (project.findProperty("MDS_GITHUB_OWNER") ?: "MaestroGang").toString()
+def githubRepository = (project.findProperty("MDS_GITHUB_REPOSITORY") ?: "MDS-TV-OS").toString()
+def signingStoreFile = System.getenv("MDS_RELEASE_STORE_FILE")
+
+gradle.projectsEvaluated {
+    if (signingStoreFile == null || signingStoreFile.trim().isEmpty()) {
+        logger.lifecycle("MDS OTA release signing is not configured; release APK will be unsigned.")
+    }
+}
+
+android {
+    namespace 'it.mds.tvos'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'it.mds.tvos'
+        minSdk 19
+        targetSdk 28
+        versionCode 10
+        versionName '3.2.0'
+        buildConfigField 'String', 'GITHUB_OWNER', "\"\u0024{githubOwner}\""
+        buildConfigField 'String', 'GITHUB_REPOSITORY', "\"\u0024{githubRepository}\""
+        buildConfigField 'boolean', 'OTA_ENABLED', 'false'
+    }
+
+    buildFeatures {
+        buildConfig true
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+
+    signingConfigs {
+        release {
+            if (signingStoreFile != null && !signingStoreFile.trim().isEmpty()) {
+                storeFile file(signingStoreFile)
+                storePassword System.getenv("MDS_RELEASE_STORE_PASSWORD")
+                keyAlias System.getenv("MDS_RELEASE_KEY_ALIAS")
+                keyPassword System.getenv("MDS_RELEASE_KEY_PASSWORD")
+            }
+        }
+    }
+
+    buildTypes {
+        debug {
+            applicationIdSuffix '.debug'
+            versionNameSuffix '-debug'
+        }
+        release {
+            buildConfigField 'boolean', 'OTA_ENABLED', 'true'
+            minifyEnabled false
+            if (signingStoreFile != null && !signingStoreFile.trim().isEmpty()) {
+                signingConfig signingConfigs.release
+            }
+        }
+    }
+}
