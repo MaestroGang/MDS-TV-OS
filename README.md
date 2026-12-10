@@ -1,4 +1,4 @@
-# MDS TV OS 3.2.1
+# MDS TV OS 3.2.2
 
 Launcher Android in landscape, progettato per la Zenyth / piattaforma MStar indicata nei test (Android 4.4.4, API 19). **Non è una ROM e non sostituisce Android, il firmware o i servizi proprietari MStar.** Non disinstalla, disabilita o modifica il launcher OEM `com.assem.launcher`.
 
@@ -27,6 +27,11 @@ Launcher Android in landscape, progettato per la Zenyth / piattaforma MStar indi
 - Download gestiti dal Download Manager Android.
 - Non concede accesso ai file locali alle pagine web e non ignora gli errori TLS.
 - **Limite:** il WebView di Android 4.4.4 è vecchio. Alcuni siti moderni, login, streaming protetti e servizi che richiedono Chromium recente possono non funzionare.
+
+### Aggiornamenti su Android 4.4
+- Il client OTA abilita TLS 1.2 solo se il provider SSL del dispositivo lo dichiara supportato; non disabilita la verifica dei certificati né quella del nome host.
+- Gli errori di rete mostrano la catena delle cause, distinguendo DNS, timeout, protocollo TLS e certificati non attendibili.
+- In caso di errore certificato controllare data e ora del televisore. Se il certificato CA non è presente nel vecchio archivio di Android 4.4, la release va installata manualmente oppure occorre aggiornare in modo verificato il trust store del firmware.
 
 ### MDS Mirror Center
 - Nuova sezione dedicata al mirroring, accessibile dalla barra principale e dalla Home.
@@ -66,7 +71,7 @@ I valori sono nel pacchetto privato offline. Conserva una copia offline del file
 ### Pubblicazione automatica
 
 - Push su `main`: controlli statici e compilazione APK Debug, pubblicato come Artifact GitHub.
-- Tag `v*` (es. `v3.2.1`): compilazione Release firmata, SHA-256 e GitHub Release.
+- Tag `v*` (es. `v3.2.2`): compilazione Release firmata, SHA-256 e GitHub Release.
 - La TV controlla la Release più recente e propone l'installazione se la versione è più nuova.
 
 Per la prima adozione OTA è necessario installare una **Release firmata** (non il vecchio APK Debug) da USB o file manager. Il Debug usa application ID `it.mds.tvos.debug`; Release usa `it.mds.tvos`.
