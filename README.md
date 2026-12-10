@@ -1,4 +1,4 @@
-# MDS TV OS 3.2.2
+# MDS TV OS 3.3.0
 
 Launcher Android in landscape, progettato per la Zenyth / piattaforma MStar indicata nei test (Android 4.4.4, API 19). **Non è una ROM e non sostituisce Android, il firmware o i servizi proprietari MStar.** Non disinstalla, disabilita o modifica il launcher OEM `com.assem.launcher`.
 
@@ -35,9 +35,9 @@ Launcher Android in landscape, progettato per la Zenyth / piattaforma MStar indi
 
 ### MDS Mirror Center
 - Nuova sezione dedicata al mirroring, accessibile dalla barra principale e dalla Home.
-- Scansione delle app installate e avviabili che si presentano come ricevitori AirPlay/iMirror/AirScreen e Miracast/MCAST/Screen Mirroring.
+- Scansione delle app installate e avviabili che si presentano come ricevitori AirPlay/iMirror/AirScreen/AirServer/AirPin e Miracast/MCAST/Wi-Fi Display.
 - Avvio diretto del ricevitore trovato, con priorità alle app di sistema; se non viene trovato un ricevitore Miracast, apre le impostazioni wireless del firmware.
-- **iPhone usa AirPlay, non Miracast:** il mirroring nativo dell'iPhone funziona soltanto se sulla TV è presente un ricevitore AirPlay compatibile e avviabile. Un ricevitore MCAST/Miracast da solo non basta.
+- **iPhone usa AirPlay, non Miracast:** il mirroring nativo dell'iPhone funziona soltanto se sulla TV è presente un ricevitore AirPlay compatibile e avviabile. Un ricevitore MCAST/Miracast da solo non basta. MDS non dichiara di implementare AirPlay autonomamente.
 - MDS non implementa un nuovo protocollo AirPlay: integra e avvia i ricevitori già presenti. L'effettiva compatibilità dipende dal firmware e va verificata sulla Zenyth.
 
 ### Impostazioni e diagnostica
@@ -71,7 +71,7 @@ I valori sono nel pacchetto privato offline. Conserva una copia offline del file
 ### Pubblicazione automatica
 
 - Push su `main`: controlli statici e compilazione APK Debug, pubblicato come Artifact GitHub.
-- Tag `v*` (es. `v3.2.2`): compilazione Release firmata, SHA-256 e GitHub Release.
+- Tag `v*` (es. `v3.3.0`): compilazione Release firmata, SHA-256 e GitHub Release.
 - La TV controlla la Release più recente e propone l'installazione se la versione è più nuova.
 
 Per la prima adozione OTA è necessario installare una **Release firmata** (non il vecchio APK Debug) da USB o file manager. Il Debug usa application ID `it.mds.tvos.debug`; Release usa `it.mds.tvos`.
@@ -96,4 +96,4 @@ La release firmata si genera tramite GitHub Actions usando i quattro secrets e u
 
 ## Controlli
 
-Esegui `python3 tools/validate_project.py` per controlli statici. Non sostituisce la compilazione Android e la prova sul televisore fisico. Il progetto non viene dichiarato privo di bug finché non è compilato con Android SDK e testato sulla Zenyth reale.
+Esegui `python3 tools/validate_project.py` per controlli statici. La CI compila Debug e Release firmata e pubblica APK + SHA-256. I controlli automatici non sostituiscono la prova sul televisore fisico: compatibilità del telecomando, receiver MCAST e AirPlay devono essere verificati sulla Zenyth. Il progetto non viene dichiarato privo di bug finché non è compilato con Android SDK e testato sulla Zenyth reale.
