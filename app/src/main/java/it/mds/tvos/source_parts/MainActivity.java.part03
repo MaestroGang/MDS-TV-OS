@@ -1,0 +1,100 @@
+    private TextView text(String value, int size, int color, boolean bold) {
+        TextView view = new TextView(this);
+        view.setText(value);
+        view.setTextSize(size);
+        view.setTextColor(color);
+        view.setGravity(Gravity.CENTER_VERTICAL);
+        view.setIncludeFontPadding(true);
+        if (bold) view.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        return view;
+    }
+
+    private LinearLayout vertical() {
+        LinearLayout view = new LinearLayout(this);
+        view.setOrientation(LinearLayout.VERTICAL);
+        return view;
+    }
+
+    private LinearLayout horizontal() {
+        LinearLayout view = new LinearLayout(this);
+        view.setOrientation(LinearLayout.HORIZONTAL);
+        view.setGravity(Gravity.CENTER_VERTICAL);
+        return view;
+    }
+
+    private void showPage(int selected) {
+        if (selected < PAGE_HOME || selected > PAGE_UPDATES) selected = PAGE_HOME;
+        page = selected;
+        try {
+            root = vertical();
+            root.setBackgroundColor(BG);
+            root.setPadding(dp(28), dp(12), dp(28), dp(7));
+            buildHeader();
+            buildNavigation();
+
+            if (page == PAGE_BROWSER) {
+                buildBrowserPage();
+            } else {
+                ScrollView scroll = new ScrollView(this);
+                scroll.setFillViewport(true);
+                scroll.setVerticalScrollBarEnabled(false);
+                scroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
+                body = vertical();
+                body.setPadding(0, dp(12), 0, dp(14));
+                scroll.addView(body, new ScrollView.LayoutParams(-1, -2));
+                LinearLayout.LayoutParams scrollParams = new LinearLayout.LayoutParams(-1, 0, 1f);
+                scrollParams.topMargin = dp(8);
+                root.addView(scroll, scrollParams);
+
+                if (page == PAGE_HOME) buildHome();
+                else if (page == PAGE_APPS) buildApplications();
+                else if (page == PAGE_MEDIA) buildMedia();
+                else if (page == PAGE_SETTINGS) buildSettings();
+                else buildUpdatesPage();
+            }
+
+            TextView footer = text("MDS TV OS 3.2     •     FRECCE PER NAVIGARE     •     OK PER APRIRE",
+                    9, MUTED, false);
+            footer.setGravity(Gravity.CENTER);
+            root.addView(footer, new LinearLayout.LayoutParams(-1, dp(22)));
+            setContentView(root);
+            final View focus = navigationFocus;
+            if (focus != null) focus.post(new Runnable() {
+                @Override public void run() { focus.requestFocus(); }
+            });
+            root.requestLayout();
+            Log.i(TAG, "Page rendered=" + page + "; apps=" + apps.size());
+        } catch (Throwable error) {
+            Log.e(TAG, "Page rendering failed: " + page, error);
+            showFallback(error);
+        }
+    }
+
+    private View navigationFocus;
+
+    private void buildHeader() {
+        LinearLayout header = horizontal();
+        LinearLayout logo = horizontal();
+        logo.setGravity(Gravity.CENTER);
+        logo.setBackground(gradient(Color.rgb(0, 147, 220), Color.rgb(18, 62, 139), BLUE));
+        TextView logoText = text("MDS", 21, Color.WHITE, true);
+        logoText.setGravity(Gravity.CENTER);
+        logo.addView(logoText, new LinearLayout.LayoutParams(dp(69), dp(43)));
+        header.addView(logo, new LinearLayout.LayoutParams(dp(71), dp(45)));
+
+        LinearLayout brand = vertical();
+        brand.setPadding(dp(12), 0, 0, 0);
+        brand.addView(text("TV OS", 16, WHITE, true));
+        brand.addView(text("SMART ENTERTAINMENT", 8, MUTED, true));
+        header.addView(brand, new LinearLayout.LayoutParams(0, dp(46), 1f));
+
+        LinearLayout status = horizontal();
+        status.setGravity(Gravity.CENTER);
+        status.setPadding(dp(13), 0, dp(13), 0);
+        status.setBackground(solid(PANEL, 0));
+        boolean connected = isNetworkConnected();
+        networkStatusIcon = new IconView(this, "⌁", connected ? TEAL : MUTED);
+        status.addView(networkStatusIcon, new LinearLayout.LayoutParams(dp(23), dp(23)));
+        statusText = text(networkStatusLabel() + "     •     " + currentTime(),
+                10, connected ? TEAL : MUTED, true);
+        statusText.setGravity(Gravity.CENTER);
