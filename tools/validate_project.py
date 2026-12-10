@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Static project checks for MDS TV OS 3.2.0. Does not replace Android build/TV QA."""
+"""Static project checks for MDS TV OS 3.2.1. Does not replace Android build/TV QA."""
 from pathlib import Path
 import re
 import sys
@@ -61,8 +61,8 @@ for token, label in [
 
 for token, label in [
     ("namespace 'it.mds.tvos'", "Namespace Gradle coerente"),
-    ("versionCode 10", "Version code 10 incrementato"),
-    ("versionName '3.2.0'", "Versione 3.2.0"),
+    ("versionCode 11", "Version code 10 incrementato"),
+    ("versionName '3.2.1'", "Versione 3.2.0"),
     ("minSdk 19", "Min SDK 19"),
     ("targetSdk 28", "Target SDK 28"),
     ("sourceCompatibility JavaVersion.VERSION_1_8", "Bytecode Java 8"),
@@ -115,6 +115,12 @@ for token, label in [
     ("PAGE_BROWSER", "Browser integrato"),
     ("PAGE_SETTINGS", "Impostazioni"),
     ("PAGE_UPDATES", "Pagina aggiornamenti"),
+    ("PAGE_MIRROR", "Centro MDS Mirror"),
+    ("buildMirrorPage()", "Schermata dedicata al mirroring"),
+    ("findMirrorApps(boolean airPlay)", "Rilevamento dei ricevitori installati"),
+    ("openMiracastReceiver()", "Avvio ricevitore Miracast"),
+    ('key.contains("mcast")', "Rilevamento ricevitore MCAST"),
+    ('key.contains("imirror")', "Rilevamento ricevitore AirPlay iMirror"),
     ("WebView", "Motore browser WebView"),
     ("setJavaScriptEnabled(true)", "JavaScript browser"),
     ("openAirPlayReceiver()", "Pulsante ricevitore AirPlay iPhone"),
@@ -160,7 +166,7 @@ check("non disinstallare" in readme.lower(), "Procedura di recupero launcher OEM
 check("non è una rom" in readme.lower(), "Limite launcher/firmware documentato")
 check("AIRPLAY" in readme.upper() and "MIRACAST" in readme.upper(), "Limite iPhone e Miracast documentato")
 
-print("MDS TV OS 3.2.0 — controllo statico")
+print("MDS TV OS 3.2.1 — controllo statico")
 for item in checks:
     print("[OK]", item)
 for item in errors:
