@@ -31,6 +31,12 @@ android {
         buildConfig true
     }
 
+    lint {
+        // targetSdk 28 is deliberate for compatibility with the legacy Android 4.4 TV.
+        // The APK is distributed by sideload/OTA, not through Google Play.
+        disable 'ExpiredTargetSdkVersion'
+    }
+
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_1_8
         targetCompatibility JavaVersion.VERSION_1_8
