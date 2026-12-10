@@ -1,0 +1,108 @@
+        card.addView(text(title, 13, WHITE, true));
+        TextView description = text(detail, 10, MUTED, false);
+        description.setGravity(Gravity.TOP | Gravity.LEFT);
+        description.setPadding(0, dp(5), 0, 0);
+        card.addView(description);
+    }
+
+    private void renderAppGrid(LinearLayout target, int limit, boolean compact) {
+        renderAppGridFromList(target, apps, compact, limit);
+    }
+
+    private void renderAppGridFromList(LinearLayout target, List<ResolveInfo> source, boolean compact) {
+        renderAppGridFromList(target, source, compact, source.size());
+    }
+
+    private void renderAppGridFromList(LinearLayout target, List<ResolveInfo> source, boolean compact, int limit) {
+        if (limit <= 0) return;
+        int count = Math.min(limit, source.size());
+        int gridColumns = compact ? Math.min(columns, 5) : columns;
+        for (int i = 0; i < count; i += gridColumns) {
+            LinearLayout row = horizontal();
+            LinearLayout.LayoutParams rowParams = new LinearLayout.LayoutParams(-1, dp(compact ? 90 : 96));
+            rowParams.bottomMargin = dp(8);
+            target.addView(row, rowParams);
+            int end = Math.min(i + gridColumns, count);
+            for (int j = i; j < end; j++) {
+                final ResolveInfo info = source.get(j);
+                LinearLayout card = vertical();
+                card.setGravity(Gravity.CENTER);
+                card.setPadding(dp(5), dp(5), dp(5), dp(5));
+                card.setBackground(gradient(PANEL_ALT, PANEL, 0));
+                card.setFocusable(true);
+                card.setClickable(true);
+                try {
+                    ImageView icon = new ImageView(this);
+                    icon.setImageDrawable(info.loadIcon(getPackageManager()));
+                    icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
+                    card.addView(icon, new LinearLayout.LayoutParams(dp(compact ? 42 : 46), dp(compact ? 42 : 46)));
+                } catch (Exception error) {
+                    Log.w(TAG, "App icon could not be loaded", error);
+                    IconView fallback = new IconView(this, "▦", BLUE);
+                    card.addView(fallback, new LinearLayout.LayoutParams(dp(46), dp(46)));
+                }
+                TextView name = text(safeLabel(info), compact ? 9 : 10, WHITE, true);
+                name.setGravity(Gravity.CENTER);
+                name.setSingleLine(true);
+                name.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                card.addView(name, new LinearLayout.LayoutParams(-1, dp(25)));
+                LinearLayout.LayoutParams cardParams = new LinearLayout.LayoutParams(0, -1, 1f);
+                cardParams.rightMargin = dp(8);
+                row.addView(card, cardParams);
+                card.setOnClickListener(new View.OnClickListener() {
+                    @Override public void onClick(View view) { launch(info); }
+                });
+                card.setOnFocusChangeListener(new View.OnFocusChangeListener() {
+                    @Override public void onFocusChange(View view, boolean focused) {
+                        view.setBackground(focused
+                                ? gradient(PANEL_FOCUS, Color.rgb(9, 36, 62), BLUE)
+                                : gradient(PANEL_ALT, PANEL, 0));
+                    }
+                });
+            }
+            for (int pad = end - i; pad < gridColumns; pad++) {
+                View spacer = new View(this);
+                row.addView(spacer, new LinearLayout.LayoutParams(0, 1, 1f));
+            }
+        }
+    }
+
+    private void loadApps() {
+        apps.clear();
+        mediaApps.clear();
+        PackageManager manager = getPackageManager();
+        Set<String> seen = new HashSet<String>();
+        queryApps(manager, Intent.CATEGORY_LAUNCHER, seen);
+        queryApps(manager, "android.intent.category.LEANBACK_LAUNCHER", seen);
+        Collections.sort(apps, new Comparator<ResolveInfo>() {
+            @Override public int compare(ResolveInfo first, ResolveInfo second) {
+                return safeLabel(first).compareToIgnoreCase(safeLabel(second));
+            }
+        });
+        for (ResolveInfo app : apps) {
+            String label = safeLabel(app).toLowerCase(Locale.US);
+            String packageName = app.activityInfo.packageName.toLowerCase(Locale.US);
+            if (containsAny(label, "video", "youtube", "netflix", "movie", "film", "media",
+                    "music", "musica", "audio", "gallery", "galleria", "photo", "foto", "file")
+                    || containsAny(packageName, "video", "youtube", "netflix", "media", "music",
+                    "gallery", "photo", "file", "player")) {
+                mediaApps.add(app);
+            }
+        }
+        Log.i(TAG, "App scan: " + apps.size() + " apps; media=" + mediaApps.size());
+    }
+
+    private void queryApps(PackageManager manager, String category, Set<String> seen) {
+        Intent query = new Intent(Intent.ACTION_MAIN);
+        query.addCategory(category);
+        List<ResolveInfo> found;
+        try { found = manager.queryIntentActivities(query, 0); }
+        catch (Exception error) {
+            Log.w(TAG, "Unable to query launcher category " + category, error);
+            return;
+        }
+        if (found == null) return;
+        for (ResolveInfo item : found) {
+            if (item == null || item.activityInfo == null) continue;
+            String packageName = item.activityInfo.packageName;
+            String activityName = item.activityInfo.name;
