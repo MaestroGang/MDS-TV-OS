@@ -1,0 +1,100 @@
+        }, "MDS-OTA-Download").start();
+    }
+
+    private boolean isNewerRelease(String version) {
+        return version != null && compareVersions(version, BuildConfig.VERSION_NAME) > 0;
+    }
+
+    private void launchApkInstaller(File apk) {
+        try {
+            Uri contentUri = Uri.parse("content://" + getPackageName() + ".updateprovider/" + Uri.encode(apk.getName()));
+            Intent installer = new Intent(Intent.ACTION_VIEW);
+            installer.setDataAndType(contentUri, "application/vnd.android.package-archive");
+            installer.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            startActivity(installer);
+            setUpdateStatus("Apri l'installatore Android e conferma l'aggiornamento.", TEAL);
+        } catch (Exception error) {
+            Log.e(TAG, "Unable to open Android package installer", error);
+            setUpdateStatus("Non è stato possibile aprire l'installatore Android.", AMBER);
+        }
+    }
+
+    private HttpURLConnection openConnection(URL url) throws Exception {
+        URLConnection raw = url.openConnection();
+        if (!(raw instanceof HttpURLConnection)) throw new IOException("Protocollo di rete non supportato.");
+        HttpURLConnection connection = (HttpURLConnection) raw;
+        if (Build.VERSION.SDK_INT <= 20 && connection instanceof HttpsURLConnection) {
+            SSLContext tls12 = SSLContext.getInstance("TLSv1.2");
+            tls12.init(null, null, null);
+            ((HttpsURLConnection) connection).setSSLSocketFactory(new Tls12SocketFactory(tls12.getSocketFactory()));
+        }
+        return connection;
+    }
+
+    /** Enable TLS 1.2 on legacy KitKat SSL sockets without disabling certificate validation. */
+    private static final class Tls12SocketFactory extends SSLSocketFactory {
+        private final SSLSocketFactory delegate;
+        Tls12SocketFactory(SSLSocketFactory delegate) { this.delegate = delegate; }
+        private Socket enable(Socket socket) {
+            if (socket instanceof SSLSocket) ((SSLSocket) socket).setEnabledProtocols(new String[]{"TLSv1.2"});
+            return socket;
+        }
+        @Override public String[] getDefaultCipherSuites() { return delegate.getDefaultCipherSuites(); }
+        @Override public String[] getSupportedCipherSuites() { return delegate.getSupportedCipherSuites(); }
+        @Override public Socket createSocket(Socket s, String host, int port, boolean autoClose) throws IOException { return enable(delegate.createSocket(s, host, port, autoClose)); }
+        @Override public Socket createSocket(String host, int port) throws IOException, UnknownHostException { return enable(delegate.createSocket(host, port)); }
+        @Override public Socket createSocket(String host, int port, java.net.InetAddress local, int localPort) throws IOException, UnknownHostException { return enable(delegate.createSocket(host, port, local, localPort)); }
+        @Override public Socket createSocket(java.net.InetAddress host, int port) throws IOException { return enable(delegate.createSocket(host, port)); }
+        @Override public Socket createSocket(java.net.InetAddress host, int port, java.net.InetAddress local, int localPort) throws IOException { return enable(delegate.createSocket(host, port, local, localPort)); }
+        @Override public Socket createSocket() throws IOException { return enable(delegate.createSocket()); }
+    }
+
+    private String readUrlText(String address) throws Exception {
+        HttpURLConnection connection = null;
+        try {
+            connection = openConnection(new URL(address));
+            connection.setConnectTimeout(10000);
+            connection.setReadTimeout(15000);
+            connection.setRequestProperty("User-Agent", "MDS-TV-OS/3.2");
+            return readAll(connection.getInputStream());
+        } finally {
+            if (connection != null) connection.disconnect();
+        }
+    }
+
+    private String readAll(InputStream input) throws Exception {
+        BufferedReader reader = new BufferedReader(new InputStreamReader(input, "UTF-8"));
+        StringBuilder result = new StringBuilder();
+        String line;
+        while ((line = reader.readLine()) != null) result.append(line);
+        reader.close();
+        return result.toString();
+    }
+
+    private String sha256(File file) throws Exception {
+        MessageDigest digest = MessageDigest.getInstance("SHA-256");
+        InputStream input = new java.io.FileInputStream(file);
+        byte[] buffer = new byte[8192];
+        int read;
+        try { while ((read = input.read(buffer)) > 0) digest.update(buffer, 0, read); }
+        finally { input.close(); }
+        StringBuilder hex = new StringBuilder();
+        for (byte value : digest.digest()) hex.append(String.format(Locale.US, "%02x", value & 0xff));
+        return hex.toString();
+    }
+
+    private int compareVersions(String first, String second) {
+        int[] a = parseVersion(first);
+        int[] b = parseVersion(second);
+        for (int i = 0; i < 3; i++) if (a[i] != b[i]) return a[i] > b[i] ? 1 : -1;
+        return 0;
+    }
+
+    private int[] parseVersion(String value) {
+        Matcher matcher = Pattern.compile("(\\\\d+)\\\\.(\\\\d+)\\\\.(\\\\d+)").matcher(value == null ? "" : value);
+        if (!matcher.find()) return new int[]{0, 0, 0};
+        try { return new int[]{Integer.parseInt(matcher.group(1)), Integer.parseInt(matcher.group(2)), Integer.parseInt(matcher.group(3))}; }
+        catch (Exception error) { return new int[]{0, 0, 0}; }
+    }
+
+    private void openAirPlayReceiver() {
