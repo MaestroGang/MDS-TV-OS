@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Static project checks for MDS TV OS 3.2.2. Does not replace Android build/TV QA."""
+"""Static project checks for MDS TV OS 3.3.0. Does not replace Android build/TV QA."""
 from pathlib import Path
 import re
 import sys
@@ -61,8 +61,8 @@ for token, label in [
 
 for token, label in [
     ("namespace 'it.mds.tvos'", "Namespace Gradle coerente"),
-    ("versionCode 12", "Version code 10 incrementato"),
-    ("versionName '3.2.2'", "Versione 3.2.0"),
+    ("versionCode 13", "Version code incrementato per aggiornamento sicuro"),
+    ("versionName '3.3.0'", "Versione 3.3.0"),
     ("minSdk 19", "Min SDK 19"),
     ("targetSdk 28", "Target SDK 28"),
     ("sourceCompatibility JavaVersion.VERSION_1_8", "Bytecode Java 8"),
@@ -116,6 +116,13 @@ for token, label in [
     ("PAGE_SETTINGS", "Impostazioni"),
     ("PAGE_UPDATES", "Pagina aggiornamenti"),
     ("networkErrorMessage(Throwable error)", "Diagnostica TLS, certificati, DNS e timeout"),
+
+    ("isAllowedReleaseAssetUrl(String address)", "Asset OTA consentiti solo da HTTPS GitHub Releases"),
+    ("verifyUpdatePackage(File apk)", "Identità pacchetto e versione APK verificate prima dell'installazione"),
+    ("signatureFingerprints(Signature[] signatures)", "Firma APK confrontata con quella installata"),
+    ("commitVerifiedDownload(File temporary, File target)", "Sostituzione APK atomica con ripristino"),
+    ("64L * 1024L * 1024L", "Limite dimensione download OTA"),
+    ("setAllowUniversalAccessFromFileURLs(false)", "Browser senza accesso universale da file URL"),
     ("TLS 1.2 non disponibile dal provider SSL", "TLS legacy controlla protocolli supportati"),
     ("PAGE_MIRROR", "Centro MDS Mirror"),
     ("buildMirrorPage()", "Schermata dedicata al mirroring"),
@@ -168,7 +175,7 @@ check("non disinstallare" in readme.lower(), "Procedura di recupero launcher OEM
 check("non è una rom" in readme.lower(), "Limite launcher/firmware documentato")
 check("AIRPLAY" in readme.upper() and "MIRACAST" in readme.upper(), "Limite iPhone e Miracast documentato")
 
-print("MDS TV OS 3.2.2 — controllo statico")
+print("MDS TV OS 3.3.0 — controllo statico")
 for item in checks:
     print("[OK]", item)
 for item in errors:
