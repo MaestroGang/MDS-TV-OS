@@ -1,0 +1,115 @@
+            if (packageName == null || activityName == null) continue;
+            if (getPackageName().equals(packageName) || VENDOR_LAUNCHER.equals(packageName)) continue;
+            String key = packageName + "/" + activityName;
+            if (!seen.add(key)) continue;
+            try {
+                ApplicationInfo appInfo = manager.getApplicationInfo(packageName, 0);
+                // Show all launcher-visible applications; vendor/system services without a launcher
+                // activity are not enumerated and are never modified by this launcher.
+                if (appInfo != null) apps.add(item);
+            } catch (Exception error) {
+                Log.w(TAG, "Skipping unresolved app " + packageName, error);
+            }
+        }
+    }
+
+    private boolean containsAny(String value, String... fragments) {
+        for (String fragment : fragments) if (value.contains(fragment)) return true;
+        return false;
+    }
+
+    private String safeLabel(ResolveInfo info) {
+        try { return info.loadLabel(getPackageManager()).toString(); }
+        catch (Exception error) {
+            return info.activityInfo != null ? info.activityInfo.packageName : "Applicazione";
+        }
+    }
+
+    private void launch(ResolveInfo info) {
+        if (info == null || info.activityInfo == null) return;
+        try {
+            Intent intent = new Intent(Intent.ACTION_MAIN);
+            intent.setComponent(new ComponentName(info.activityInfo.packageName, info.activityInfo.name));
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(intent);
+        } catch (Exception error) {
+            Log.w(TAG, "Launch failed for " + info.activityInfo.packageName, error);
+            // Deliberately no repeated unsupported-function toast; unavailable entries are skipped at scan time.
+        }
+    }
+
+    private boolean canResolve(Intent intent) {
+        try { return intent != null && intent.resolveActivity(getPackageManager()) != null; }
+        catch (Exception error) {
+            Log.d(TAG, "Intent resolution failed", error);
+            return false;
+        }
+    }
+
+    private void openIfAvailable(Intent intent) {
+        if (!canResolve(intent)) return;
+        try { startActivity(intent); }
+        catch (Exception error) { Log.w(TAG, "System activity launch failed: " + intent.getAction(), error); }
+    }
+
+    private boolean isNetworkConnected() {
+        try {
+            ConnectivityManager manager = (ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE);
+            if (manager == null) return false;
+            NetworkInfo info = manager.getActiveNetworkInfo();
+            return info != null && info.isConnected();
+        } catch (Exception error) {
+            Log.w(TAG, "Network status unavailable", error);
+            return false;
+        }
+    }
+
+    private String networkDetails() {
+        try {
+            ConnectivityManager manager = (ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE);
+            NetworkInfo info = manager == null ? null : manager.getActiveNetworkInfo();
+            if (info == null || !info.isConnected()) return "Nessuna rete attiva rilevata";
+            String type = info.getTypeName() == null ? "Rete" : info.getTypeName();
+            String subtype = info.getSubtypeName();
+            return "Connessa tramite " + type + (subtype != null && subtype.length() > 0 ? " (" + subtype + ")" : "");
+        } catch (Exception error) {
+            return "Stato rete non disponibile";
+        }
+    }
+
+    private String memoryInfo() {
+        try {
+            ActivityManager manager = (ActivityManager) getSystemService(ACTIVITY_SERVICE);
+            if (manager == null) return "Non disponibile";
+            ActivityManager.MemoryInfo info = new ActivityManager.MemoryInfo();
+            manager.getMemoryInfo(info);
+            long total = Build.VERSION.SDK_INT >= 16 ? info.totalMem : -1;
+            String totalText = total > 0 ? (total / 1024 / 1024) + " MB" : "non rilevata";
+            return "Libera " + (info.availMem / 1024 / 1024) + " MB  /  Totale " + totalText;
+        } catch (Exception error) {
+            Log.w(TAG, "Memory read failed", error);
+            return "Non disponibile";
+        }
+    }
+
+    private String freeStorage() {
+        try {
+            File data = Environment.getDataDirectory();
+            return (data.getUsableSpace() / 1024 / 1024) + " MB disponibili";
+        } catch (Exception error) {
+            Log.w(TAG, "Storage read failed", error);
+            return "Non disponibile";
+        }
+    }
+
+    private void showFallback(Throwable error) {
+        try {
+            LinearLayout fallback = vertical();
+            fallback.setPadding(dp(28), dp(28), dp(28), dp(28));
+            fallback.setBackgroundColor(BG);
+            fallback.addView(text("MDS TV OS", 26, WHITE, true), new LinearLayout.LayoutParams(-1, dp(48)));
+            fallback.addView(text("AVVIO NON RIUSCITO", 15, AMBER, true), new LinearLayout.LayoutParams(-1, dp(35)));
+            TextView details = text(error.getClass().getSimpleName() + ": " + String.valueOf(error.getMessage()) +
+                    "\\n\\nLogcat: MDSTVOS", 12, MUTED, false);
+            details.setGravity(Gravity.TOP | Gravity.LEFT);
+            fallback.addView(details, new LinearLayout.LayoutParams(-1, dp(95)));
