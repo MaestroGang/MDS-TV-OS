@@ -73,7 +73,7 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 /**
- * MDS TV OS 3.2.1 - remote-first Android launcher.
+ * MDS TV OS 3.2.2 - remote-first Android launcher.
  * API 19 compatible; no third-party runtime dependencies.
  */
 public class MainActivity extends Activity {
@@ -136,7 +136,7 @@ public class MainActivity extends Activity {
     @Override
     public void onCreate(Bundle state) {
         super.onCreate(state);
-        Log.i(TAG, "MDS TV OS 3.2.1 start; SDK=" + Build.VERSION.SDK_INT + ", model=" + Build.MODEL);
+        Log.i(TAG, "MDS TV OS 3.2.2 start; SDK=" + Build.VERSION.SDK_INT + ", model=" + Build.MODEL);
         getWindow().getDecorView().setBackgroundColor(BG);
         int widthDp = (int) (getResources().getDisplayMetrics().widthPixels /
                 getResources().getDisplayMetrics().density);
@@ -253,7 +253,7 @@ public class MainActivity extends Activity {
                 else buildUpdatesPage();
             }
 
-            TextView footer = text("MDS TV OS 3.2.1     •     FRECCE PER NAVIGARE     •     OK PER APRIRE",
+            TextView footer = text("MDS TV OS 3.2.2     •     FRECCE PER NAVIGARE     •     OK PER APRIRE",
                     9, MUTED, false);
             footer.setGravity(Gravity.CENTER);
             root.addView(footer, new LinearLayout.LayoutParams(-1, dp(22)));
@@ -712,6 +712,48 @@ public class MainActivity extends Activity {
         }
     }
 
+    private String networkErrorMessage(Throwable error) {
+        StringBuilder detail = new StringBuilder();
+        Throwable current = error;
+        boolean ssl = false;
+        boolean certificate = false;
+        boolean protocol = false;
+        boolean dns = false;
+        boolean timeout = false;
+        int depth = 0;
+        while (current != null && depth < 5) {
+            String type = current.getClass().getName();
+            String message = current.getMessage();
+            if (type.indexOf("ssl") >= 0 || type.indexOf("SSL") >= 0) ssl = true;
+            if (type.indexOf("Certificate") >= 0 || type.indexOf("CertPath") >= 0
+                    || (message != null && (message.toLowerCase(Locale.US).contains("trust anchor")
+                    || message.toLowerCase(Locale.US).contains("certpath")))) certificate = true;
+            if (type.indexOf("SSLProtocolException") >= 0) protocol = true;
+            if (type.indexOf("UnknownHostException") >= 0) dns = true;
+            if (type.indexOf("SocketTimeoutException") >= 0) timeout = true;
+            if (depth > 0) detail.append(" <- ");
+            detail.append(current.getClass().getSimpleName());
+            if (message != null && message.length() > 0) {
+                detail.append(": ").append(message.replace('\n', ' ').replace('\r', ' '));
+            }
+            current = current.getCause();
+            depth++;
+        }
+
+        if (certificate) {
+            return "Certificato HTTPS non riconosciuto o non valido. Controlla DATA E ORA della TV (meglio automatiche) e riprova. Se sono corrette, i certificati CA di Android 4.4 potrebbero essere obsoleti: non disattivare la verifica SSL. Dettaglio: " + detail.toString();
+        }
+        if (ssl && protocol) {
+            return "Connessione HTTPS incompatibile con il vecchio TLS della TV. Controlla data/ora e Wi-Fi. Dettaglio: " + detail.toString();
+        }
+        if (ssl) {
+            return "Connessione HTTPS/TLS a GitHub non riuscita. Controlla data/ora della TV e Wi-Fi; la verifica dei certificati resta attiva. Dettaglio: " + detail.toString();
+        }
+        if (dns) return "La TV non riesce a risolvere GitHub (DNS). Verifica la connessione Wi-Fi. Dettaglio: " + detail.toString();
+        if (timeout) return "Connessione scaduta. Verifica Wi-Fi e accesso Internet della TV. Dettaglio: " + detail.toString();
+        return "Aggiornamento non riuscito. Dettaglio: " + detail.toString();
+    }
+
     private void checkForUpdates(final boolean silent) {
         if (!BuildConfig.OTA_ENABLED) {
             setUpdateStatus("Questa è una build Debug: installa la Release firmata per usare gli aggiornamenti OTA.", AMBER);
@@ -730,7 +772,7 @@ public class MainActivity extends Activity {
                     connection.setConnectTimeout(10000);
                     connection.setReadTimeout(15000);
                     connection.setRequestProperty("Accept", "application/vnd.github+json");
-                    connection.setRequestProperty("User-Agent", "MDS-TV-OS/3.2.1");
+                    connection.setRequestProperty("User-Agent", "MDS-TV-OS/3.2.2");
                     int code = connection.getResponseCode();
                     if (code == 404) throw new Exception("Repository o release non ancora pubblicati su GitHub.");
                     if (code < 200 || code >= 300) throw new Exception("GitHub ha risposto HTTP " + code + ".");
@@ -784,7 +826,7 @@ public class MainActivity extends Activity {
                     Log.w(TAG, "Update check failed", error);
                     runOnUiThread(new Runnable() {
                         @Override public void run() {
-                            setUpdateStatus(error.getMessage() == null ? "Controllo aggiornamenti non riuscito." : error.getMessage(), AMBER);
+                            setUpdateStatus(networkErrorMessage(error), AMBER);
                             updateCheckRunning = false;
                         }
                     });
@@ -891,7 +933,7 @@ public class MainActivity extends Activity {
                     runOnUiThread(new Runnable() {
                         @Override public void run() {
                             updateDownloadRunning = false;
-                            setUpdateStatus(error.getMessage() == null ? "Download o verifica aggiornamento non riusciti." : error.getMessage(), AMBER);
+                            setUpdateStatus(networkErrorMessage(error), AMBER);
                         }
                     });
                 } finally {
@@ -936,7 +978,21 @@ public class MainActivity extends Activity {
         private final SSLSocketFactory delegate;
         Tls12SocketFactory(SSLSocketFactory delegate) { this.delegate = delegate; }
         private Socket enable(Socket socket) {
-            if (socket instanceof SSLSocket) ((SSLSocket) socket).setEnabledProtocols(new String[]{"TLSv1.2"});
+            if (socket instanceof SSLSocket) {
+                SSLSocket ssl = (SSLSocket) socket;
+                try {
+                    String[] supported = ssl.getSupportedProtocols();
+                    for (String protocol : supported) {
+                        if ("TLSv1.2".equals(protocol)) {
+                            ssl.setEnabledProtocols(new String[]{"TLSv1.2"});
+                            return socket;
+                        }
+                    }
+                    Log.w(TAG, "TLS 1.2 non disponibile dal provider SSL della TV; protocolli predefiniti mantenuti.");
+                } catch (Exception error) {
+                    Log.w(TAG, "Impossibile configurare TLS 1.2 sul socket legacy.", error);
+                }
+            }
             return socket;
         }
         @Override public String[] getDefaultCipherSuites() { return delegate.getDefaultCipherSuites(); }
