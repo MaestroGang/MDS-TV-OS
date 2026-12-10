@@ -1,0 +1,100 @@
+        card.addView(icon, new LinearLayout.LayoutParams(dp(49), dp(49)));
+
+        LinearLayout copy = vertical();
+        copy.setGravity(Gravity.CENTER_VERTICAL);
+        copy.setPadding(dp(11), 0, 0, 0);
+        TextView titleView = text(title, 12, WHITE, true);
+        titleView.setSingleLine(true);
+        titleView.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        copy.addView(titleView, new LinearLayout.LayoutParams(-1, dp(22)));
+        if (detail != null && detail.length() > 0) {
+            TextView detailView = text(detail, 9, MUTED, false);
+            detailView.setSingleLine(true);
+            detailView.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            copy.addView(detailView, new LinearLayout.LayoutParams(-1, dp(18)));
+        }
+        card.addView(copy, new LinearLayout.LayoutParams(0, -1, 1f));
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, dp(height), 1f);
+        params.rightMargin = dp(8);
+        params.bottomMargin = dp(8);
+        parent.addView(card, params);
+        card.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View view) { if (action != null) action.run(); }
+        });
+        card.setOnFocusChangeListener(new View.OnFocusChangeListener() {
+            @Override public void onFocusChange(View view, boolean focused) {
+                view.setBackground(focused
+                        ? gradient(PANEL_FOCUS, Color.rgb(11, 39, 67), accent)
+                        : gradient(PANEL_ALT, PANEL, 0));
+            }
+        });
+        return card;
+    }
+
+    private void addActionRow(String[][] entries, final Runnable[] actions, int height) {
+        LinearLayout row = horizontal();
+        body.addView(row, new LinearLayout.LayoutParams(-1, dp(height + 8)));
+        for (int i = 0; i < entries.length; i++) {
+            final Runnable action = actions[i];
+            int accent = i % 3 == 0 ? BLUE : (i % 3 == 1 ? PURPLE : TEAL);
+            actionCard(row, entries[i][0], entries[i][1], entries[i][2], accent, height, action);
+        }
+    }
+
+    private void buildHome() {
+        LinearLayout heroRow = horizontal();
+        body.addView(heroRow, new LinearLayout.LayoutParams(-1, dp(142)));
+
+        LinearLayout hero = vertical();
+        hero.setGravity(Gravity.CENTER_VERTICAL);
+        hero.setPadding(dp(24), dp(14), dp(24), dp(14));
+        hero.setBackground(gradient(Color.rgb(5, 65, 123), Color.rgb(10, 22, 52), BLUE));
+        hero.addView(text("MDS TV OS 3.2", 10, BLUE_LIGHT, true));
+        TextView headline = text("La tua TV.\\nIn modo semplice.", 25, WHITE, true);
+        headline.setLineSpacing(0, 0.94f);
+        hero.addView(headline, new LinearLayout.LayoutParams(-1, dp(72)));
+        hero.addView(text("App, streaming, web e impostazioni in un unico ambiente.", 10,
+                Color.rgb(202, 220, 244), false));
+        LinearLayout.LayoutParams heroParams = new LinearLayout.LayoutParams(0, -1, 1.65f);
+        heroParams.rightMargin = dp(10);
+        heroRow.addView(hero, heroParams);
+
+        LinearLayout side = vertical();
+        side.setPadding(dp(15), dp(10), dp(15), dp(10));
+        side.setGravity(Gravity.CENTER_VERTICAL);
+        side.setBackground(gradient(Color.rgb(37, 37, 103), Color.rgb(13, 23, 50), PURPLE));
+        side.addView(text("STATO TV", 9, PURPLE, true));
+        side.addView(text(apps.size() + " APP", 22, WHITE, true));
+        side.addView(text(isNetworkConnected() ? "Connessa alla rete" : "Nessuna rete attiva",
+                9, isNetworkConnected() ? TEAL : MUTED, false));
+        side.addView(text("Android " + Build.VERSION.RELEASE, 9, MUTED, false));
+        LinearLayout.LayoutParams sideParams = new LinearLayout.LayoutParams(0, -1, 0.78f);
+        heroRow.addView(side, sideParams);
+
+        sectionTitle("ACCESSO RAPIDO", "LE FUNZIONI PRINCIPALI");
+        LinearLayout quick = horizontal();
+        body.addView(quick, new LinearLayout.LayoutParams(-1, dp(87)));
+        actionCard(quick, "▦", "Applicazioni", "Tutte le tue app", BLUE, 79,
+                new Runnable() { @Override public void run() { showPage(PAGE_APPS); } });
+        actionCard(quick, "▶", "Media", "Video, musica e foto", PURPLE, 79,
+                new Runnable() { @Override public void run() { showPage(PAGE_MEDIA); } });
+        actionCard(quick, "◉", "Browser", "Naviga sul web", TEAL, 79,
+                new Runnable() { @Override public void run() { showPage(PAGE_BROWSER); } });
+
+        sectionTitle("APP PREFERITE", apps.size() + " APP DISPONIBILI");
+        renderAppGrid(body, Math.min(apps.size(), columns), true);
+
+        sectionTitle("CENTRO TV", "CONNESSIONI E SISTEMA");
+        LinearLayout tools = horizontal();
+        body.addView(tools, new LinearLayout.LayoutParams(-1, dp(87)));
+        actionCard(tools, "⌁", "Schermo wireless", "Miracast / Android", BLUE, 79,
+                new Runnable() { @Override public void run() { openWirelessSettings(); } });
+        actionCard(tools, "◎", "AirPlay iPhone", "Ricevitore Apple", TEAL, 79,
+                new Runnable() { @Override public void run() { openAirPlayReceiver(); } });
+        actionCard(tools, "⚙", "Impostazioni", "Controlli del televisore", PURPLE, 79,
+                new Runnable() { @Override public void run() { showPage(PAGE_SETTINGS); } });
+        actionCard(tools, "↓", "Aggiornamenti", "Controlla nuova versione", BLUE_LIGHT, 79,
+                new Runnable() { @Override public void run() { showPage(PAGE_UPDATES); checkForUpdates(false); } });
+    }
+
+    private void buildBrowserPage() {
