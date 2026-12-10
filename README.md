@@ -86,7 +86,7 @@ La release firmata si genera tramite GitHub Actions usando i quattro secrets e u
 2. Mantieni installato `com.assem.launcher`.
 3. Verifica avvio, telecomando, impostazioni, wireless e rete.
 4. Solo dopo i test scegli MDS come launcher predefinito.
-5. Per tornare indietro seleziona il launcher di fabbrica dalle impostazioni Android o cancella l'associazione predefinita.
+5. Per tornare indietro seleziona il launcher di fabbrica dalle impostazioni Android o cancella l'associazione predefinita. **Non disinstallare il launcher originale `com.assem.launcher`.**
 
 ## Controlli
 
