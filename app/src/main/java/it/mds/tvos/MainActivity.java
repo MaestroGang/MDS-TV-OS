@@ -12,6 +12,8 @@ import android.graphics.RectF;
 import android.net.Uri;
 import android.content.Intent;
 import android.content.pm.ApplicationInfo;
+import android.content.pm.PackageInfo;
+import android.content.pm.Signature;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.graphics.Color;
@@ -73,7 +75,7 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 /**
- * MDS TV OS 3.2.2 - remote-first Android launcher.
+ * MDS TV OS 3.3.0 - remote-first Android launcher.
  * API 19 compatible; no third-party runtime dependencies.
  */
 public class MainActivity extends Activity {
@@ -136,7 +138,7 @@ public class MainActivity extends Activity {
     @Override
     public void onCreate(Bundle state) {
         super.onCreate(state);
-        Log.i(TAG, "MDS TV OS 3.2.2 start; SDK=" + Build.VERSION.SDK_INT + ", model=" + Build.MODEL);
+        Log.i(TAG, "MDS TV OS 3.3.0 start; SDK=" + Build.VERSION.SDK_INT + ", model=" + Build.MODEL);
         getWindow().getDecorView().setBackgroundColor(BG);
         int widthDp = (int) (getResources().getDisplayMetrics().widthPixels /
                 getResources().getDisplayMetrics().density);
@@ -253,7 +255,7 @@ public class MainActivity extends Activity {
                 else buildUpdatesPage();
             }
 
-            TextView footer = text("MDS TV OS 3.2.2     •     FRECCE PER NAVIGARE     •     OK PER APRIRE",
+            TextView footer = text("MDS TV OS 3.3.0     •     FRECCE PER NAVIGARE     •     OK PER APRIRE",
                     9, MUTED, false);
             footer.setGravity(Gravity.CENTER);
             root.addView(footer, new LinearLayout.LayoutParams(-1, dp(22)));
@@ -449,7 +451,7 @@ public class MainActivity extends Activity {
         hero.setGravity(Gravity.CENTER_VERTICAL);
         hero.setPadding(dp(24), dp(14), dp(24), dp(14));
         hero.setBackground(gradient(Color.rgb(5, 65, 123), Color.rgb(10, 22, 52), BLUE));
-        hero.addView(text("MDS TV OS 3.2", 10, BLUE_LIGHT, true));
+        hero.addView(text("MDS TV OS 3.3", 10, BLUE_LIGHT, true));
         TextView headline = text("La tua TV.\nIn modo semplice.", 25, WHITE, true);
         headline.setLineSpacing(0, 0.94f);
         hero.addView(headline, new LinearLayout.LayoutParams(-1, dp(72)));
@@ -569,7 +571,12 @@ public class MainActivity extends Activity {
             settings.setDisplayZoomControls(false);
             settings.setJavaScriptCanOpenWindowsAutomatically(false);
             settings.setAllowFileAccess(false);
-            settings.setAllowContentAccess(true);
+            settings.setAllowContentAccess(false);
+            settings.setAllowFileAccessFromFileURLs(false);
+            settings.setAllowUniversalAccessFromFileURLs(false);
+            if (Build.VERSION.SDK_INT >= 21) {
+                settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+            }
             settings.setLoadsImagesAutomatically(true);
             settings.setCacheMode(WebSettings.LOAD_DEFAULT);
             browserView.setBackgroundColor(Color.WHITE);
@@ -772,7 +779,7 @@ public class MainActivity extends Activity {
                     connection.setConnectTimeout(10000);
                     connection.setReadTimeout(15000);
                     connection.setRequestProperty("Accept", "application/vnd.github+json");
-                    connection.setRequestProperty("User-Agent", "MDS-TV-OS/3.2.2");
+                    connection.setRequestProperty("User-Agent", "MDS-TV-OS/3.3.0");
                     int code = connection.getResponseCode();
                     if (code == 404) throw new Exception("Repository o release non ancora pubblicati su GitHub.");
                     if (code < 200 || code >= 300) throw new Exception("GitHub ha risposto HTTP " + code + ".");
@@ -789,7 +796,7 @@ public class MainActivity extends Activity {
                             JSONObject asset = assets.optJSONObject(i);
                             if (asset == null) continue;
                             String name = asset.optString("name", "").toLowerCase(Locale.US);
-                            if (name.endsWith(".apk")) {
+                            if (name.startsWith("mds-tv-os-") && name.endsWith(".apk")) {
                                 apkUrl = asset.optString("browser_download_url", null);
                                 String rawDigest = asset.optString("digest", "");
                                 if (rawDigest.startsWith("sha256:")) digest = rawDigest.substring(7);
@@ -799,12 +806,15 @@ public class MainActivity extends Activity {
                         }
                     }
                     if (apkUrl == null || apkUrl.length() == 0) throw new Exception("La release non contiene un APK installabile.");
+                    if (!isAllowedReleaseAssetUrl(apkUrl)) throw new Exception("URL APK non attendibile: sono accettati soltanto asset HTTPS di GitHub Releases.");
+                    if (checksumUrl != null && !isAllowedReleaseAssetUrl(checksumUrl)) throw new Exception("URL checksum non attendibile: asset HTTPS GitHub richiesto.");
                     if (digest.length() != 64 && checksumUrl != null) {
                         String checksumText = readUrlText(checksumUrl);
                         Matcher checksumMatcher = Pattern.compile("([a-fA-F0-9]{64})").matcher(checksumText);
                         if (checksumMatcher.find()) digest = checksumMatcher.group(1).toLowerCase(Locale.US);
                     }
-                    if (digest.length() != 64) throw new Exception("La release non contiene un checksum SHA-256 valido; download bloccato per sicurezza.");
+                    if (!digest.matches("(?i)[a-f0-9]{64}")) throw new Exception("La release non contiene un checksum SHA-256 valido; download bloccato per sicurezza.");
+                    getSharedPreferences("mds_updates", MODE_PRIVATE).edit().putLong("last_check", System.currentTimeMillis()).apply();
                     final String finalTag = tag.length() == 0 ? releaseName : tag;
                     final String finalUrl = apkUrl;
                     final String finalDigest = digest;
@@ -832,8 +842,6 @@ public class MainActivity extends Activity {
                     });
                 } finally {
                     if (connection != null) connection.disconnect();
-                    getSharedPreferences("mds_updates", MODE_PRIVATE).edit()
-                            .putLong("last_check", System.currentTimeMillis()).apply();
                 }
             }
         }, "MDS-Update-Check").start();
@@ -856,7 +864,7 @@ public class MainActivity extends Activity {
             setUpdateStatus("Prima verifica se è disponibile una nuova release.", AMBER);
             return;
         }
-        if (latestDigest == null || latestDigest.length() != 64) {
+        if (latestDigest == null || !latestDigest.matches("(?i)[a-f0-9]{64}")) {
             setUpdateStatus("Checksum SHA-256 mancante: aggiornamento non avviato.", AMBER);
             return;
         }
@@ -866,6 +874,10 @@ public class MainActivity extends Activity {
         }
         updateDownloadRunning = true;
         final String apkUrl = latestApkUrl;
+        if (!isAllowedReleaseAssetUrl(apkUrl)) {
+            setUpdateStatus("URL APK non attendibile: download consentiti solo da GitHub Releases HTTPS.", AMBER);
+            return;
+        }
         final String expected = latestDigest;
         final String releaseVersion = latestReleaseVersion;
         setUpdateStatus("Download di " + releaseVersion + " in avvio…", TEAL);
@@ -883,10 +895,11 @@ public class MainActivity extends Activity {
                     connection.setConnectTimeout(15000);
                     connection.setReadTimeout(30000);
                     connection.setRequestProperty("Accept", "application/octet-stream");
-                    connection.setRequestProperty("User-Agent", "MDS-TV-OS/3.2.0");
+                    connection.setRequestProperty("User-Agent", "MDS-TV-OS/3.3.0");
                     int response = connection.getResponseCode();
                     if (response < 200 || response >= 300) throw new IOException("Download HTTP " + response);
                     int total = connection.getContentLength();
+                    if (total > 64L * 1024L * 1024L) throw new IOException("APK troppo grande: limite di sicurezza 64 MB.");
                     InputStream input = connection.getInputStream();
                     java.io.FileOutputStream output = new java.io.FileOutputStream(temporary, false);
                     byte[] buffer = new byte[16384];
@@ -895,6 +908,7 @@ public class MainActivity extends Activity {
                     int count;
                     try {
                         while ((count = input.read(buffer)) != -1) {
+                            if (received + count > 64L * 1024L * 1024L) throw new IOException("Download interrotto: superato il limite di sicurezza 64 MB.");
                             output.write(buffer, 0, count);
                             received += count;
                             if (System.currentTimeMillis() - lastUiUpdate > 700L) {
@@ -917,8 +931,8 @@ public class MainActivity extends Activity {
                     if (received < 1024L || (total > 0 && received != total)) throw new IOException("Download incompleto: dimensione non coerente.");
                     String actual = sha256(temporary);
                     if (!actual.equalsIgnoreCase(expected)) throw new IOException("Checksum SHA-256 non valido. APK rifiutato.");
-                    if (target.exists() && !target.delete()) throw new IOException("Impossibile sostituire il file APK precedente.");
-                    if (!temporary.renameTo(target)) throw new IOException("Impossibile finalizzare il file APK scaricato.");
+                    verifyUpdatePackage(temporary);
+                    commitVerifiedDownload(temporary, target);
                     getSharedPreferences("mds_updates", MODE_PRIVATE).edit().putString("last_downloaded_version", releaseVersion).apply();
                     runOnUiThread(new Runnable() {
                         @Override public void run() {
@@ -1011,7 +1025,7 @@ public class MainActivity extends Activity {
             connection = openConnection(new URL(address));
             connection.setConnectTimeout(10000);
             connection.setReadTimeout(15000);
-            connection.setRequestProperty("User-Agent", "MDS-TV-OS/3.2");
+            connection.setRequestProperty("User-Agent", "MDS-TV-OS/3.3.0");
             return readAll(connection.getInputStream());
         } finally {
             if (connection != null) connection.disconnect();
@@ -1025,6 +1039,62 @@ public class MainActivity extends Activity {
         while ((line = reader.readLine()) != null) result.append(line);
         reader.close();
         return result.toString();
+    }
+
+    private boolean isAllowedReleaseAssetUrl(String address) {
+        try {
+            URL url = new URL(address);
+            String path = url.getPath();
+            return "https".equalsIgnoreCase(url.getProtocol())
+                    && "github.com".equalsIgnoreCase(url.getHost())
+                    && path != null && path.contains("/releases/download/");
+        } catch (Exception error) {
+            return false;
+        }
+    }
+
+    private void verifyUpdatePackage(File apk) throws Exception {
+        PackageInfo archive = getPackageManager().getPackageArchiveInfo(apk.getAbsolutePath(), PackageManager.GET_SIGNATURES);
+        if (archive == null || archive.packageName == null) {
+            throw new IOException("APK non leggibile o metadati Android mancanti.");
+        }
+        if (!getPackageName().equals(archive.packageName)) {
+            throw new IOException("Pacchetto APK inatteso: " + archive.packageName);
+        }
+        PackageInfo installed = getPackageManager().getPackageInfo(getPackageName(), PackageManager.GET_SIGNATURES);
+        if (archive.versionCode <= installed.versionCode) {
+            throw new IOException("La versione APK non è più recente di quella installata.");
+        }
+        Set<String> downloadedSignatures = signatureFingerprints(archive.signatures);
+        Set<String> installedSignatures = signatureFingerprints(installed.signatures);
+        if (!downloadedSignatures.equals(installedSignatures)) {
+            throw new IOException("Firma APK diversa da quella installata: aggiornamento bloccato per sicurezza.");
+        }
+    }
+
+    private Set<String> signatureFingerprints(Signature[] signatures) throws Exception {
+        if (signatures == null || signatures.length == 0) throw new IOException("Firma APK assente.");
+        Set<String> fingerprints = new HashSet<String>();
+        for (Signature signature : signatures) {
+            if (signature == null) throw new IOException("Firma APK non valida.");
+            byte[] digest = MessageDigest.getInstance("SHA-256").digest(signature.toByteArray());
+            StringBuilder hex = new StringBuilder();
+            for (byte value : digest) hex.append(String.format(Locale.US, "%02x", value & 0xff));
+            fingerprints.add(hex.toString());
+        }
+        return fingerprints;
+    }
+
+    private void commitVerifiedDownload(File temporary, File target) throws IOException {
+        File backup = new File(target.getParentFile(), target.getName() + ".bak");
+        if (backup.exists() && !backup.delete()) throw new IOException("Backup APK precedente non eliminabile.");
+        boolean hadTarget = target.exists();
+        if (hadTarget && !target.renameTo(backup)) throw new IOException("Impossibile conservare il pacchetto precedente.");
+        if (!temporary.renameTo(target)) {
+            if (hadTarget) backup.renameTo(target);
+            throw new IOException("Impossibile finalizzare l'APK; il file precedente è stato ripristinato.");
+        }
+        if (backup.exists() && !backup.delete()) Log.w(TAG, "Backup APK temporaneo non rimosso.");
     }
 
     private String sha256(File file) throws Exception {
@@ -1221,10 +1291,13 @@ public class MainActivity extends Activity {
                 if (airPlay) {
                     if (key.contains("com.ionitech.airscreen")) score = 400;
                     else if (key.contains("imirror") || key.contains("airplay") || key.contains("airscreen")
-                            || key.contains("air mirror")) score = 300;
+                            || key.contains("air mirror") || key.contains("airserver") || key.contains("airpin")
+                            || key.contains("air receiver") || key.contains("airreceiver")
+                            || key.contains("apowermirror") || key.contains("letsview")
+                            || key.contains("reflector")) score = 300;
                 } else {
                     if (key.contains("mcast")) score = 400;
-                    else if (key.contains("miracast") || key.contains("wifi display")
+                    else if (key.contains("miracast") || key.contains("wfd") || key.contains("wifi display")
                             || key.contains("wi-fi display") || key.contains("wireless display")
                             || key.contains("display sink") || key.contains("screen mirroring")
                             || key.contains("screen mirror") || key.contains("screen share")) score = 300;
@@ -1593,7 +1666,7 @@ public class MainActivity extends Activity {
             fallback.addView(text("MDS TV OS", 26, WHITE, true), new LinearLayout.LayoutParams(-1, dp(48)));
             fallback.addView(text("AVVIO NON RIUSCITO", 15, AMBER, true), new LinearLayout.LayoutParams(-1, dp(35)));
             TextView details = text(error.getClass().getSimpleName() + ": " + String.valueOf(error.getMessage()) +
-                    "\\n\\nLogcat: MDSTVOS", 12, MUTED, false);
+                    "\n\nLogcat: MDSTVOS", 12, MUTED, false);
             details.setGravity(Gravity.TOP | Gravity.LEFT);
             fallback.addView(details, new LinearLayout.LayoutParams(-1, dp(95)));
             TextView androidSettings = text("APRI IMPOSTAZIONI ANDROID", 13, BLUE_LIGHT, true);
